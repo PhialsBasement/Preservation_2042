@@ -11,10 +11,12 @@ It also keeps the game playable once EA retires its own servers.
 - **You need your own copy of the game**, on Steam, at **build 26933356**. The
   DLLs are made for that build.
 - **There is no anti-cheat.** Whoever runs a server is the one who keeps it fair.
-- **Only download it from here.** That is this GitHub page, or its backup on
-  [Radicle](https://radicle.xyz), `rad:z2hWE7bf4e52mhvaRY3EpbfPU5PSD`. Treat a
-  copy from anywhere else as malware, above all one with a password, an
-  installer or an `.exe`. Pirated copies of the game get no help here.
+- **Only download it from these places.** This GitHub page,
+  [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/10), or the backup
+  on [Radicle](https://radicle.xyz), `rad:z2hWE7bf4e52mhvaRY3EpbfPU5PSD`. Treat
+  a copy from anywhere else as malware, above all one with a password or an
+  installer. The server has no `.exe`; only the [explorer](#mod-the-game) does.
+  Pirated copies of the game get no help here.
 
 This is an unofficial, non-commercial fan project. It is neither affiliated
 with nor endorsed by Electronic Arts or DICE, and Battlefield is their
@@ -281,9 +283,10 @@ needs. The format is described in `server/content/arena.py`.
 
 [bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) opens the
 game's archives: search them, see the textures, models and sounds, export them,
-and stack your own versions on top. Linux has a ready built one on its
-[releases page](https://github.com/PhialsBasement/bf2042-explorer/releases). To
-build it from `explorer` you need [Rust](https://rustup.rs) and a git clone:
+and stack your own versions on top. It is ready built for Windows and Linux on
+its [releases page](https://github.com/PhialsBasement/bf2042-explorer/releases)
+and on [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/11). To build
+it from `explorer` you need [Rust](https://rustup.rs) and a git clone:
 
 ```bash
 git submodule update --init explorer
