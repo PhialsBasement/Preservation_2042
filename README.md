@@ -11,9 +11,10 @@ It also keeps the game playable once EA retires its own servers.
 - **You need your own copy of the game**, on Steam, at **build 26933356**. The
   DLLs are made for that build.
 - **There is no anti-cheat.** Whoever runs a server is the one who keeps it fair.
-- **This GitHub page is the only official download.** Treat a copy from anywhere
-  else as malware, above all one with a password, an installer or an `.exe`.
-  Pirated copies of the game get no help here.
+- **Only download it from here.** That is this GitHub page, or its backup on
+  [Radicle](https://radicle.xyz), `rad:z2hWE7bf4e52mhvaRY3EpbfPU5PSD`. Treat a
+  copy from anywhere else as malware, above all one with a password, an
+  installer or an `.exe`. Pirated copies of the game get no help here.
 
 This is an unofficial, non-commercial fan project. It is neither affiliated
 with nor endorsed by Electronic Arts or DICE, and Battlefield is their
