@@ -1,0 +1,4 @@
+[submodule "explorer"]
+	path = explorer
+	url = https://github.com/PhialsBasement/bf2042-explorer.git
+	branch = main

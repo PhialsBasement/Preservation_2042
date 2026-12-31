@@ -615,12 +615,14 @@ static void maybe_start_repl(void) {
 
 #include "shim/headless.inc"
 #include "shim/native_server.inc"
+#include "shim/mods.inc"
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) {
     (void)r;
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
         pin_server();
+        install_mods();
         install_headless();
         install_native_server();
         install_hooks();

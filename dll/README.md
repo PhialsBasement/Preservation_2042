@@ -30,6 +30,23 @@ alone.
 python3 dll/tests/verify_login_code.py --image /path/to/BF2042_unwrapped.exe
 ```
 
+## Mods folder
+
+With `BF2042_MODS=1`, a file the game opens for reading under `Data\` is taken
+from `Mods\Data\` when one is there, at the same path below it, including files
+`Data` does not have. The game's check of its tables' signatures is told to
+accept changed ones (RVA `0x2ed6233`); on a version where that code differs,
+mods stay off. Nothing in `Data` changes, and every swap is logged in `bf2042_redirect.log` as `mods:`.
+Only players who have the mod see it.
+
+The first start with mods on also saves `bf2042_initfs.key` in the game folder. It
+opens the game's own startup files for the tools that make mods. It comes from
+your copy of the game, so keep it to yourself.
+
+```sh
+python3 dll/tests/verify_mods.py
+```
+
 ## Debugger-only session
 
 ```ini

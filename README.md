@@ -277,6 +277,23 @@ python3 -m tools.build_arena --decode HEX    captured bytes as text
 An Arena replaces the one before it, so it has to carry every setting the match
 needs. The format is described in `server/content/arena.py`.
 
+## Mod the game
+
+[bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) opens the
+game's archives: search them, see the textures, models and sounds, export them,
+and stack your own versions on top. It is in `explorer`, and needs
+[Rust](https://rustup.rs):
+
+```bash
+git submodule update --init explorer
+cd explorer
+cargo run --release
+```
+
+Mods load from the game folder once `bf2042.cfg` has `BF2042_MODS=1`. The game's
+own files are never changed, and only players who have a mod see it. How to make
+one is in the explorer's README.
+
 ## Principle: construct, never replay
 
 Replaying captured bytes reproduces exactly one session, belonging to one

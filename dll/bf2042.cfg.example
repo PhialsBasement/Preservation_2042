@@ -90,3 +90,7 @@ BF2042_GAMECAP=0
 # the server child uses server.bin, overwritten on each launch.
 # a fixed name here also overwrites that file on each launch
 #BF2042_CAPFILE=run.bin
+
+# take files from Mods\Data in the game folder when they are
+# there, instead of the originals in Data. off by default
+#BF2042_MODS=1
