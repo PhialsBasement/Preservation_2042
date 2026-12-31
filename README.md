@@ -281,8 +281,9 @@ needs. The format is described in `server/content/arena.py`.
 
 [bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) opens the
 game's archives: search them, see the textures, models and sounds, export them,
-and stack your own versions on top. It is in `explorer`, and needs
-[Rust](https://rustup.rs):
+and stack your own versions on top. Linux has a ready built one on its
+[releases page](https://github.com/PhialsBasement/bf2042-explorer/releases). To
+build it from `explorer` you need [Rust](https://rustup.rs) and a git clone:
 
 ```bash
 git submodule update --init explorer
