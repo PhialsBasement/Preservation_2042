@@ -11,6 +11,9 @@ It also keeps the game playable once EA retires its own servers.
 - **You need your own copy of the game**, on Steam, at **build 26933356**. The
   DLLs are made for that build.
 - **There is no anti-cheat.** Whoever runs a server is the one who keeps it fair.
+- **This GitHub page is the only official download.** Treat a copy from anywhere
+  else as malware, above all one with a password, an installer or an `.exe`.
+  Pirated copies of the game get no help here.
 
 This is an unofficial, non-commercial fan project. It is neither affiliated
 with nor endorsed by Electronic Arts or DICE, and Battlefield is their
@@ -46,7 +49,9 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-It needs Python 3 and `openssl`.
+It needs Python 3 and `openssl`. The
+[releases page](https://github.com/PhialsBasement/Preservation_2042/releases)
+has the same files as a zip, to use in place of the first two lines.
 
 **2. Put them next to the game**
 
@@ -88,6 +93,10 @@ sudo .venv/bin/python run.py --host 0.0.0.0 --advertise https://127.0.0.1 --game
 It needs `sudo` for port 443. Leave it running, start the game from Steam, and
 pick a playlist from the menu. The first start makes this install's own
 certificate. The server starts by itself as a second copy of the game.
+
+**Leave the match to the menu before you close the game.** The server on your PC
+closes with it, and it only reports your stats and half finished unlocks when
+you leave. XP and finished unlocks are saved as you play.
 
 EA's own licence check still runs, through the EA App that Steam opens. Be
 online and signed in there. Its licence lasts about five days, so go online
