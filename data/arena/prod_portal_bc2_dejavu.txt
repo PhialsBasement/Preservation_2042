@@ -1,0 +1,26 @@
+# EA's Bad Company 2 Rush playlist, 32 a side
+XpCapValue = 10000
+Spawnbalancing_AIToHumanRatio = 64
+Spawnbalancing_Enable = true
+SpawnBalancing_MaxHumanCount = 64
+FactionID_PerTeam = 0, 1: -1812729600, 2: -1812726317
+IsPlayerExperience = false
+AiSpawnType = 2
+MaxPlayerCount_PerTeam = 32
+SpawnBalancing_Warfare_MaxBackfillAICount = 64
+Rush_Lobby_PlayersRequiredToStartTimer = 1
+Rush_Lobby_MaxPlayers = 64
+Rush_Lobby_Mica_PlayersRequiredToStart = 1
+SpawnBalancing_Mica_MaxBackfillAICount = 64
+TicketMultiplier = 2
+IsFeaturedExperience = true
+Kaleidoscope_ConquestSmall_TeamTickets = 350
+Lighthouse_ConquestSmall_TeamTickets = 350
+Oasis_ConquestSmall_TeamTickets = 375
+Orbital_ConquestSmall_TeamTickets = 350
+TheWall_ConquestSmall_TeamTickets = 500
+LongHaul_ConquestSmall_TeamTickets = 350
+Harbor_ConquestSmall_TeamTickets = 375
+ConquestSmall_Lobby_PlayersRequiredToStartTimer = 1
+ConquestSmall_Lobby_Mica_PlayersRequiredToStart = 1
+ConquestSmall_Lobby_MaxPlayers = 64

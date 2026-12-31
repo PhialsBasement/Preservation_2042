@@ -1,0 +1,231 @@
+# In-process debugger and optional game integration
+
+`make -C dll` still builds `dinput8.dll` and **one** `bf2042_repl.dll`.
+The shim loads the latter with `BF2042_REPL=1`. Existing command names,
+localhost ports (9999, 9998 for the server copy), capture records, and the
+newline / `> ` prompt protocol remain available.
+
+## Launching without the anti-cheat launcher
+
+Both shims skip Skyfall's client-side launch-check call at RVA `0x30d4362`
+(`0x1430d4362` in the supported image). The original `E8 99 02 00 00` calls
+`0x1430d4600`; it becomes five NOPs. The caller does not use the check's return
+value. On any other build the bytes differ and nothing is changed.
+
+Validate the call site against the supported RAM image:
+
+```sh
+python3 dll/tests/verify_launch_check.py
+```
+
+## Logging in without the EA app's code
+
+With `BF2042_REDIRECT` set, a player's game logs in to the private server with a
+code the DLL makes up at launch. The game asks the EA app for one twice, for
+Blaze and for the gRPC services. Both answers are replaced, so a real EA login
+code stays on this machine. EA's licence check is a separate step and is left
+alone.
+
+```sh
+python3 dll/tests/verify_login_code.py --image /path/to/BF2042_unwrapped.exe
+```
+
+## Debugger-only session
+
+```ini
+BF2042_REPL=1
+BF2042_RUNTIME=0
+```
+
+This starts the debugger listener and exception handler. It installs no
+capture hooks or game patches, opens no capture file, starts no server copy,
+and starts no announcer, bot controller, or persistence workers. Explicit
+`hook`, `patch`, `hwbp`, and capture commands remain available.
+
+```sh
+python3 -m tools.repl 'help'
+python3 -m tools.repl 'modules ;; sections ;; threads'
+python3 -m tools.repl 'read 145f3e4d8 20'
+```
+
+`help` lists debugger commands. `help runtime` also lists the game commands.
+Addresses and memory lengths are hexadecimal; hook stolen-byte counts,
+register-capture IDs, thread IDs, and object-count limits are decimal.
+Preferred-image addresses are still rebased when ASLR moves the game.
+`dis` returns bytes for an external disassembler. Hooks and hardware write
+watchpoints capture execution; they do not provide a stop/step/continue loop.
+`calli` calls on the REPL thread; `call` uses the game-runtime tick.
+
+## Game integration
+
+`BF2042_RUNTIME=1` enables the hosting, automatic capture, certificate,
+arena, bot, and persistence modules as before. Their existing switches still
+apply. If `BF2042_RUNTIME` is absent, existing redirect, dedicated-server,
+server-child, or certificate-bypass configuration enables the runtime for
+compatibility. An explicit `BF2042_RUNTIME=0` overrides that fallback.
+The two example configuration files enable the runtime explicitly.
+
+Game commands are registered separately and report that the runtime is
+unavailable in a debugger-only session. `quit` disconnects the console.
+The DLL remains loaded for the process lifetime because running threads and
+installed trampolines can retain pointers into it.
+
+## Headless hosting candidate
+
+Set `BF2042_HEADLESS=1` before launching the existing server-only process or
+server child. The shim additionally requires `BF2042_SERVER_ONLY=1` or a
+`BF2042_SERVER_OF` marker; player instances retain their normal startup.
+This opt-in path connects a player, runs native gRPC services, and loads
+server-side terrain collision (verified on MP_Cassava, 2026-09-18).
+
+At import time, it disables rendering through the engine's settings branch,
+applies the existing `hostlocal noconnect` behavior before the initial menu
+connection, and selects the native synthetic window with its creation-message
+initializer. Server creation and the existing service/tick bootstrap remain.
+It does not switch to the retail native server-init stub. The older delayed
+`BF2042_NORENDER` write alone is not this mode.
+
+In headless mode the dedicated bootstrap finds the existing client Hub
+through OnlineRoot's native service map, validates the Hub and its initialized
+GameManager API/adapter, then copies the configuration into its dedicated Hub.
+It proceeds through the existing connect and `TrustedLogin` states without
+waiting for a player-login callback. Ordinary startup retains its previous
+callback-based discovery. Missing or partially initialized objects are retried
+on subsequent ticks; the lookup does not scan the heap or invoke player login.
+Headless servers also omit the launch-time player identity claim: their name
+is carried by `TrustedLogin`, and an unconsumed player claim would otherwise
+be assigned to the next player connecting from the same host.
+
+Before entering the dedicated pool, headless startup initializes the existing
+native EADP Hub and gateway, constructs the native Rank RPC service and fresh
+native request contexts, and seeds
+the server config event with the release config from `server/blaze/handlers.py`.
+The Makefile regenerates `runtime/headless_release_config.h` when that backend
+config changes; rebuild the DLL to pick up those changes. This path still uses
+native gRPC jobs and the configured gateway. Transport construction alone does
+not establish successful requests or player admission.
+
+When the first match unloads the startup level, the runtime supplies the native
+server shutdown acknowledgment omitted by the parked local client. It requires
+the expected client state, completed level load, pending shutdown, and matching
+native code before calling the acknowledgment routine. Native teardown then
+continues normally.
+
+Terrain needs four more sites. Early Enable=0 leaves a stub terrain system,
+skips the ResourceRef system it depends on, and builds client-mode terrain
+layers that only stream around render camera views. The shim builds the full
+terrain system and ResourceRef, and marks the terrain layers and node flags as
+server (S=1), so the server loads every terrain node itself at level load.
+See [`headless-terrain-collision.md`](../data/headless-terrain-collision.md).
+
+All ten patch sites must match the supported unpacked code before changes
+are written. Failure is recorded in `bf2042_redirect.log`; success records
+installation, not proof that hosting completed. The existing
+`BF2042_SERVERWINDOW` path is bypassed after successful headless installation.
+To restore the previous startup, set `BF2042_HEADLESS=0` and restart.
+
+Validate without launching or installing the game:
+
+```sh
+python3 dll/tests/verify_headless.py --image /path/to/BF2042_unwrapped.exe
+python3 dll/tests/verify_blaze_discovery.py
+python3 dll/tests/verify_blaze_headless.py
+python3 dll/tests/verify_eadp_headless.py
+python3 dll/tests/verify_headless_config.py
+python3 dll/tests/verify_headless_rpc_service.py
+python3 dll/tests/verify_rpc_fallback.py
+```
+
+This checks the supported PE, compiles the shim with warnings as errors, and
+executes the relevant native settings/window routines in an isolated Wine
+host. These isolated checks do not replace live hosting verification. The
+successful join and service responses are recorded in
+[`headless-login-live-trace.md`](../data/headless-login-live-trace.md).
+The causal trace is in
+[`headless-ui-lifecycle.md`](../data/headless-ui-lifecycle.md).
+The discovery checks exercise native tree traversal, object validation,
+partially initialized objects, protected memory, and bounded cycle handling.
+
+## Server without a client
+
+`BF2042_NATIVE_SERVER=1`, on top of `BF2042_HEADLESS=1`, starts the server copy
+without building a game client. The process boots as usual until the engine is
+about to create its client. There the shim swaps two entries of the game's
+function table, client init and server tick, for its own. Init brings up the
+same modules and the online services, then puts the app on the engine's own
+server tick. The runtime DLL creates the match server from that tick.
+
+- Every code site and table entry it relies on is checked first. On any
+  mismatch nothing is changed, and `bf2042_redirect.log` says so.
+- A later match loads its level into the same server through the engine's
+  level message. That was seen working through the admin `level` command, and
+  through the pool when a player leaves one match and queues for the next.
+- `bf2042_repl_server.log` reports `native: N frames in M ms` every 30
+  seconds. 1350 frames is the full 45 ticks a second.
+- `joinlocal` needs a client, so leave it alone in this mode.
+
+`BF2042_JOBTHREADS` limits the server to that many CPU threads, both threads of
+each core it takes, and moves the player's game to the rest. It limits where
+the engine's workers run. The engine still makes as many as before.
+
+`level <map> [mode] [arena]` on the admin port asks the backend for the new
+mode's Arena, applies it before the load, guards it during the load, and
+reports the load done once the new level is up. With the backend away, a new
+mode is refused and the match is left as it is.
+
+```sh
+python3 dll/tests/verify_native_server.py --image /path/to/BF2042_unwrapped.exe
+python3 dll/tests/verify_cores.py
+python3 dll/tests/verify_arena.py
+```
+
+## Source layout
+
+`bf2042_repl.c` is the **unity build** entry: an ordered list of private
+implementation modules, compiled into one translation unit. `.inc` files
+contain C implementations, included once. This preserves static linkage and
+the shared hook engine without exporting the game's internal state or changing
+hand-written trampoline calling conventions. They are not compiled separately.
+The Makefile tracks every module and the configuration header as dependencies.
+
+| Area | Responsibility |
+| --- | --- |
+| `repl/core.inc` | Log, response buffer, image map, readable ranges, parsing |
+| `repl/memory.inc`, `symbols.inc`, `findvt.inc`, `tdf.inc` | Inspection, search, patches, symbols and schema extraction |
+| `repl/hooks.inc`, `hook_commands.inc` | Inline trampolines, saved registers, restoration |
+| `repl/capture.inc`, `capture_commands.inc` | Capture buffer, streaming and explicit capture commands |
+| `repl/threads.inc`, `watchpoints.inc` | Thread inspection and exception diagnostics |
+| `repl/commands.inc` | Debugger registry, help, adapters and dispatch |
+| `repl/transport.inc`, `lifecycle.inc` | TCP sessions and DLL startup |
+| `runtime/hosting.inc`, `local_server.inc`, `players.inc`, `host_commands.inc` | Local hosting and player/bot management |
+| `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
+| `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
+| `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |
+| `shim/native_server.inc`, `runtime/native_server.inc` | The server start without a client, and creating and reloading its match server |
+| `bf2042_cores.h` | Which CPU threads the server takes, shared by both DLLs |
+| `runtime/instrumentation.inc`, `certificate.inc` | Automatic game hooks and certificate patch |
+| `runtime/gateway*.inc`, `online*.inc`, `services.inc` | Persistence providers and service adaptation |
+| `runtime/rpc_*.inc`, `inventory_stream.inc`, `config_events.inc`, `persistence.inc` | RPC construction, lifetime, conversion, queues and events |
+| `runtime/startup.inc`, `commands.inc` | Runtime activation and its command registry |
+
+Add a command to its owning implementation and command table; the table supplies
+its help entry. Keep automatic game behavior under `RuntimeStart`. Generic
+capture calls an optional observer; game tick and outbound-message handling
+live in `runtime/game_thread.inc`.
+
+## Validation
+
+```sh
+python3 dll/tests/verify.py
+```
+
+Requires MinGW and Wine. Compiles with warnings as errors, checks response bounds,
+pattern validation, command routing and full 80-byte hook restoration, then loads
+the actual DLL into a small test process and checks commands, patch undo, TCP
+fragmentation, malformed lines, reconnect and passive startup. Uses a temporary
+Wine prefix; it does not launch the game or use an existing Wine session.
+
+These checks do not validate the game-specific RVAs, live hosting, persistence,
+or concurrent execution through patched instructions. Those still need a game
+session on the supported build. The existing hook relocator handles RIP-relative
+LEA instructions only; callers must choose valid whole instructions to steal.

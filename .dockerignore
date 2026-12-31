@@ -1,0 +1,10 @@
+.git
+artifacts
+state
+dll/*.o
+**/__pycache__
+data/careers
+data/players.json
+data/bans.json
+*.log
+*.tar.gz

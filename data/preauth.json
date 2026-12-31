@@ -1,0 +1,142 @@
+{
+ "ASRC": "313635",
+ "CIDS": [
+  30728,
+  1,
+  30729,
+  25,
+  30730,
+  30731,
+  4,
+  30732,
+  9,
+  10,
+  63490,
+  335,
+  15,
+  30720,
+  30721,
+  30722,
+  30723,
+  30724,
+  30725,
+  30726,
+  30727
+ ],
+ "CLID": "KINGSTON_COM_BLZ_SERVER",
+ "CONF": {
+  "CONF": {
+   "associationListSkipInitialSet": "1",
+   "autoReconnectEnabled": "0",
+   "bytevaultHostname": "bytevault.gameservices.ea.com",
+   "bytevaultPort": "42210",
+   "bytevaultSecure": "true",
+   "cachedUserRefreshInterval": "1s",
+   "clientUserMetricsUpdateRate": "60000",
+   "connIdleTimeout": "90s",
+   "defaultRequestTimeout": "60s",
+   "maxReconnectAttempts": "30",
+   "nucleusConnect": "https://accounts.ea.com",
+   "nucleusConnectTrusted": "https://accounts2s.ea.com",
+   "nucleusPortal": "https://signin.ea.com",
+   "nucleusProxy": "https://gateway.ea.com",
+   "pingPeriod": "30s",
+   "userManagerMaxCachedUsers": "0",
+   "voipHeadsetUpdateRate": "1000",
+   "voipSTTKey": "",
+   "voipSTTProfile": "66307",
+   "voipSTTUrl": "",
+   "voipTTSKey": "",
+   "voipTTSProvider": "1",
+   "voipTTSUrl": ""
+  }
+ },
+ "ESRC": "313635",
+ "INST": "bf-2021-pc-gen5",
+ "MAID": 1000000001,
+ "MINR": 0,
+ "NASP": "cem_ea_id",
+ "PILD": "",
+ "PLAT": "pc",
+ "QOSS": {
+  "CQFR": 300000000,
+  "CQRR": 0,
+  "LTPS": {
+   "aws-arn": {
+    "PSA": "16.171.110.235",
+    "PSP": 4001
+   },
+   "aws-bom": {
+    "PSA": "13.201.179.77",
+    "PSP": 4001
+   },
+   "aws-brz": {
+    "PSA": "54.207.185.140",
+    "PSP": 4001
+   },
+   "aws-cmh": {
+    "PSA": "18.216.119.89",
+    "PSP": 4001
+   },
+   "aws-cpt": {
+    "PSA": "13.245.13.203",
+    "PSP": 4001
+   },
+   "aws-dub": {
+    "PSA": "3.254.75.185",
+    "PSP": 4001
+   },
+   "aws-fra": {
+    "PSA": "3.121.211.207",
+    "PSP": 4001
+   },
+   "aws-hkg": {
+    "PSA": "43.199.229.101",
+    "PSP": 4001
+   },
+   "aws-iad": {
+    "PSA": "98.93.194.68",
+    "PSP": 4001
+   },
+   "aws-icn": {
+    "PSA": "3.37.28.119",
+    "PSP": 4001
+   },
+   "aws-lhr": {
+    "PSA": "18.132.120.134",
+    "PSP": 4001
+   },
+   "aws-nrt": {
+    "PSA": "43.207.35.196",
+    "PSP": 4001
+   },
+   "aws-pdx": {
+    "PSA": "34.218.232.157",
+    "PSP": 4001
+   },
+   "aws-sin": {
+    "PSA": "13.251.16.44",
+    "PSP": 4001
+   },
+   "aws-sjc": {
+    "PSA": "54.183.178.188",
+    "PSP": 4001
+   },
+   "aws-syd": {
+    "PSA": "13.211.111.163",
+    "PSP": 4001
+   }
+  },
+  "QCNF": {
+   "DPSP": 4001,
+   "QCA": "qoscoordinator.gameservices.ea.com",
+   "QCP": 10010,
+   "QPR": "bf-2021-common-gen5"
+  },
+  "SQRR": 15000000,
+  "VERS": 1
+ },
+ "RELT": "prod",
+ "RSRC": "313635",
+ "SVER": "Blaze 15.1.1.10.5 (CL# 2156419)"
+}

@@ -1,0 +1,2727 @@
+// Recovered from the running game by tools/extract_proto.py
+// Numbers come from each message's parser, names from its
+// debug printer. A blank name means the printer was absent.
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.Player {
+    string playerId = 1;
+    string productId = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.LoginRequestV2 {
+    message field1 = 1;
+    varint field2 = 2;
+    varint field3 = 3;
+    varint field4 = 4;
+    message field5 = 5;
+    varint field6 = 6;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.NotificationV1 {
+    string type = 1;
+    string payload = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.AddressV1 {
+    int32 domain = 1;
+    string id = 2;
+    message player = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.CustomMessage {
+    string type = 1;
+    string payload = 2;
+    string payloadType = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PointToPointMessageV1 {
+    message from = 1;
+    message to = 2;
+    message customMessage = 3;
+    varint field30 = 30;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PresenceSubscribeV1 {
+    repeated personaId = 1;
+    repeated players = 2;
+    varint field26 = 26;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PresenceSubscriptionErrorV1 {
+    string personaId = 1;
+    string errorCode = 2;
+    string errorMessage = 3;
+    message player = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PresenceUpdateErrorV1 {
+    string errorCode = 1;
+    string errorMessage = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.RichPresenceV1 {
+    string game = 1;
+    int32 platform = 2;
+    string gameModeType = 3;
+    string gameMode = 4;
+    string gameSessionData = 5;
+    int32 richPresenceType = 6;
+    string startTimestamp = 7;
+    string endTimestamp = 8;
+    string customRichPresenceData = 9;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PresenceUpdateV1 {
+    string status = 1;
+    int32 basicPresenceType = 2;
+    string userDefinedPresence = 3;
+    message richPresence = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PresenceV1 {
+    string personaId = 1;
+    string status = 2;
+    string timestamp = 3;
+    message player = 4;
+    int32 basicPresenceType = 5;
+    string userDefinedPresence = 6;
+    message richPresence = 7;
+    string sessionKey = 8;
+    string clientVersion = 9;
+    int32 platform = 10;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.LoginV2Success {
+    string sessionKey = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.SuccessV1 {
+    message loginV2Success = 1;
+    message chatInitiateSuccess = 2;
+    message loginV3Response = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.CommunicationV1 {
+    fixed32 field1 = 1;
+    fixed32 field2 = 2;
+    fixed32 field3 = 3;
+    fixed32 field4 = 4;
+    varint field5 = 5;
+    string requestId = 6;
+    message presenceSubscribe = 7;
+    message presenceUnsubscribe = 8;
+    message presenceSubscriptionError = 9;
+    message presenceUpdate = 10;
+    message presenceUpdateError = 11;
+    message presence = 12;
+    message notification = 13;
+    message chatInitiate = 14;
+    message chatLeave = 15;
+    message chatMembersRequest = 16;
+    message chatMembers = 17;
+    varint field18 = 18;
+    message error = 19;
+    varint field20 = 20;
+    message reconnectRequest = 21;
+    message success = 22;
+    message pointToPointMessage = 23;
+    varint field24 = 24;
+    message chatChannelsRequest = 25;
+    message chatChannels = 26;
+    varint field27 = 27;
+    message loginRequest = 28;
+    message heartbeat = 29;
+    message worldChatAssign = 30;
+    message worldChatResponse = 31;
+    message muteUser = 32;
+    message unmuteUser = 33;
+    message userMembershipChange = 34;
+    message worldChatConfigurationRequestV1 = 35;
+    message worldChatConfigurationResponse = 36;
+    message worldChatChannelsRequestV1 = 37;
+    message worldChatChannelsResponse = 38;
+    message promoteStickyMessageRequest = 39;
+    message removeStickyMessageRequest = 40;
+    message fetchStickyMessagesRequest = 41;
+    varint field48 = 48;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.Communication {
+    message v1 = 1;
+    varint field25 = 25;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatInitiateSuccessV1 {
+    message channel = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.LoginV3Response {
+    string sessionKey = 1;
+    repeated connectedSessions = 2;
+    varint field31 = 31;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatChannelUpdateV1 {
+    string channelId = 1;
+    string lastReadTimestamp = 2;
+    string customProperties = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatChannelsRequestV1 {
+    int32 includeUnreadMessageCount = 1;
+    int32 includeLastMessageInfo = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatChannelsRequestV2 {
+    int32 includeLastMessageInfo = 1;
+    int32 includeUnreadMessageInfo = 2;
+    repeated unreadMessageTypes = 3;
+    int32 includeCustomProperties = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatChannelsV1 {
+    repeated channels = 1;
+    repeated muteList = 2;
+    string lastOnlineTimestamp = 3;
+    varint field37 = 37;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatInitiateV1 {
+    repeated personaIds = 1;
+    repeated players = 2;
+    varint field26 = 26;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatLeaveV1 {
+    string channelId = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatMembersRequestV1 {
+    repeated channelId = 1;
+    int32 channelType = 2;
+    int32 fromIndex = 3;
+    int32 pageSize = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatMembersV1 {
+    string channelId = 1;
+    repeated users = 2;
+    int32 totalMemberCount = 3;
+    repeated players = 4;
+    varint field28 = 28;
+    varint field30 = 30;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChatTypingEventRequestV1 {
+    string channelId = 1;
+    int32 event = 2;
+    string customTypingEvent = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ErrorV1 {
+    string errorCode = 1;
+    string errorMessage = 2;
+    message chatMembersRequestError = 3;
+    message validationError = 4;
+    message assignError = 5;
+    message chatTypingEventRequestError = 6;
+    message loginError = 7;
+    varint field22 = 22;
+    varint field23 = 23;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.GetPreferenceResponseV1 {
+    message translationPreference = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.GetRolesResponse {
+    repeated roles = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.LoginRequestV1 {
+    string token = 1;
+    int32 reconnect = 2;
+    int32 heartbeat = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.LoginRequestV3 {
+    string token = 1;
+    int32 reconnect = 2;
+    int32 heartbeat = 3;
+    int32 userType = 4;
+    string productId = 5;
+    int32 platform = 6;
+    string clientVersion = 7;
+    string sessionKey = 8;
+    string forceDisconnectSessionKey = 9;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.MuteUserV1 {
+    string channelId = 1;
+    string personaId = 2;
+    message player = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PromoteStickyMessageRequestV1 {
+    string channelId = 1;
+    string messageId = 2;
+    string timestamp = 3;
+    int32 index = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.RemoveStickyMessageRequestV1 {
+    string channelId = 1;
+    int32 index = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ServerConfigV1 {
+    message rateLimitConfig = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.SessionNotificationV1 {
+    int32 type = 1;
+    string message = 2;
+    int32 platform = 3;
+    int32 sessionLimitRemaining = 4;
+    message connectedSessions = 5;
+    message chatChannelUpdate = 6;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.SessionResponseV1 {
+    repeated connectedSessions = 1;
+    varint field31 = 31;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.StickyMessageResponseV1 {
+    string channelId = 1;
+    repeated message = 2;
+    varint field48 = 48;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.UpdatePreferenceRequestV1 {
+    message translation = 1;
+    varint field23 = 23;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.UserMembershipChangeV1 {
+    int32 type = 1;
+    message channel = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.WorldChatAssignV1 {
+    string worldName = 1;
+    int32 shardIndex = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.WorldChatChannelsRequestV1 {
+    string worldName = 1;
+    int32 fromIndex = 2;
+    int32 pageSize = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.WorldChatChannelsResponseV1 {
+    string worldName = 1;
+    repeated shard = 2;
+    int32 totalShardCount = 3;
+    varint field19 = 19;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.WorldChatResponseV1 {
+    string channelId = 1;
+    int32 remainingDailyShardSwitchCount = 2;
+    int32 shardIndex = 3;
+    string worldName = 4;
+    string previousChannelId = 5;
+    int32 previousShardIndex = 6;
+    repeated muteList = 7;
+    string channelName = 8;
+    varint field37 = 37;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChannelV1 {
+    string channelId = 1;
+    string channelName = 2;
+    int32 type = 3;
+    int32 unreadMessageCount = 4;
+    message lastMessageInfo = 5;
+    string lastReadTimestamp = 6;
+    string customProperties = 7;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.SessionV1 {
+    string sessionKey = 1;
+    int32 platform = 2;
+    string clientVersion = 3;
+    string timestamp = 4;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ChannelMuteListV1 {
+    string channelId = 1;
+    repeated mutedUsers = 2;
+    repeated mutedBy = 3;
+    repeated mutedPlayers = 4;
+    varint field24 = 24;
+    varint field26 = 26;
+    varint field30 = 30;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PersonaV1 {
+    string personaId = 1;
+    string displayName = 2;
+    string nickName = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.PlayerInfo {
+    message player = 1;
+    string displayName = 2;
+    string nickName = 3;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.ValidationErrorV1 {
+    repeated fieldViolation = 1;
+    varint field26 = 26;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.TranslationPreferenceV1 {
+    int32 autoTranslate = 1;
+    string language = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.RateLimitConfigV1 {
+    fixed64 field1 = 1;
+    fixed64 field2 = 2;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.StickyMessageV1 {
+    string stickyAuthorPersonaId = 1;
+    string stickyAuthorDisplayName = 2;
+    string timestamp = 3;
+    message textMessage = 4;
+    string messageId = 5;
+    string stickyAuthorNickName = 6;
+    string stickyAuthorPlatformDisplayName = 7;
+    string stickyAuthorPlatformNickName = 8;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.TextMessageV1 {
+    string fromPersonaId = 1;
+    string fromDisplayName = 2;
+    string timestamp = 3;
+    string text = 4;
+    string originalText = 5;
+    message player = 6;
+    string fromNickName = 7;
+    string fromPlatformDisplayName = 8;
+    string fromPlatformNickName = 9;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.MutedSetV1 {
+    repeated mutedBy = 1;
+}
+
+message protobuf.com.ea.eadp.antelope.rtm.protocol.FieldViolationV1 {
+    string fieldName = 1;
+    string violationMessage = 2;
+}
+
+message eadp.friends.v1.ListFriendsResponse {
+    message playerId = 1;
+    message field2 = 2;
+    message field3 = 3;
+    varint field22 = 22;
+}
+
+message protobuf.client.authentication.AuthCodeAuthentication {
+    string authCode = 1;
+    string redirectUri = 2;
+    string product = 3;
+    string firstPartyId = 4;
+    int32 platform = 5;
+    string locale = 6;
+    string patchVersion = 7;
+    int32 trialType = 9;
+    message entitlementSource = 10;
+    string protocolVersion = 11;
+}
+
+message protobuf.common.rank.types.ResourceLocation {
+    string ref = 1;
+    string url = 2;
+}
+
+message protobuf.dice.operations.core.Player {
+    uint64 nucleusId = 1;
+    uint64 personaId = 2;
+    int32 platform = 3;
+}
+
+message protobuf.common.licenses.types.License {
+    string name = 1;
+    message grantedAt = 2;
+}
+
+message protobuf.common.licenses.types.GetActiveLicensesResponse {
+    repeated activeLicenses = 1;
+    varint field24 = 24;
+}
+
+message protobuf.client.scheduler.GetActiveBattlePassesRequest {
+    message player = 1;
+}
+
+message protobuf.common.scheduler.types.BattlePass {
+    int32 state = 1;
+}
+
+message protobuf.client.scheduler.GetActiveBattlePassesResponse {
+    string key = 1;
+    message value = 2;
+}
+
+message protobuf.common.rank.types.RankTypeBattlepassPrestige {
+    string seasonId = 1;
+}
+
+message protobuf.common.rank.types.RankType {
+    message career = 1;
+    message battlepassProgression = 2;
+    message battlepassPrestige = 3;
+    message battlepassXPExchange = 4;
+    varint field18 = 18;
+    varint field22 = 22;
+}
+
+message protobuf.common.scheduler.types.DateInterval {
+    message start = 1;
+    message end = 2;
+}
+
+message protobuf.common.rank.types.Metatype {
+    message txt = 1;
+    message value = 2;
+    message location = 3;
+}
+
+message protobuf.common.scheduler.types.Metadata {
+    string key = 1;
+    message value = 2;
+}
+
+message protobuf.common.scheduler.types.Week {
+    string id = 1;
+    message dates = 2;
+    repeated questIds = 3;
+    message metadata = 4;
+}
+
+message protobuf.common.scheduler.types.Season {
+    string id = 1;
+    message field2 = 2;
+    message field3 = 3;
+    message field4 = 4;
+    message field5 = 5;
+    message field6 = 6;
+    message field7 = 7;
+    message field8 = 8;
+    int32 type = 9;
+    varint field21 = 21;
+    varint field31 = 31;
+}
+
+message protobuf.common.scheduler.types.SeasonData {
+    message season = 1;
+    int32 state = 2;
+    message activeWeek = 3;
+    message battlePass = 4;
+}
+
+message protobuf.client.scheduler.GetSeasonsResponse {
+    message player = 1;
+    repeated seasons = 2;
+    varint field25 = 25;
+}
+
+message protobuf.client.scheduler.ListSeasonsResponse {
+    message player = 1;
+    repeated seasons = 2;
+    message activeSeasonId = 3;
+    varint field25 = 25;
+}
+
+message protobuf.common.scheduler.types.SeasonStates {
+    varint field1 = 1;
+}
+
+message protobuf.common.scheduler.types.SeasonFilter {
+    message seasonStatesFilter = 1;
+}
+
+message protobuf.client.scheduler.GetSeasonsRequest {
+    message player = 1;
+    string seasonId = 2;
+    message filters = 3;
+    varint field20 = 20;
+}
+
+message protobuf.client.scheduler.ListSeasonsRequest {
+    message player = 1;
+    message filters = 2;
+    fixed64 field12 = 12;
+    uint32 maxAmount = 99;
+}
+
+message protobuf.client.rank.GetOffersRequest {
+    repeated rankTypes = 1;
+    varint field21 = 21;
+}
+
+message protobuf.client.store.types.MarketplaceCurrency {
+    string currencyAlias = 1;
+    uint64 amount = 2;
+}
+
+message protobuf.client.store.types.MarketplaceItem {
+    string itemDefinitionId = 1;
+}
+
+message protobuf.common.rank.types.XPModifier {
+    message remaining = 3;
+}
+
+message protobuf.client.store.types.MarketplaceXPModifier {
+    message xpModifier = 1;
+}
+
+message protobuf.client.store.types.OfferContent {
+    repeated items = 1;
+    repeated currencies = 2;
+    repeated xpModifiers = 3;
+    varint field20 = 20;
+    varint field22 = 22;
+    varint field23 = 23;
+}
+
+message protobuf.client.store.types.ProgressionOffer {
+    string identifier = 1;
+    message content = 2;
+    int32 state = 3;
+}
+
+message protobuf.client.rank.RankTypeOffersEntry {
+    message rankType = 1;
+    repeated progressionOffers = 2;
+    varint field25 = 25;
+}
+
+message protobuf.client.rank.GetOffersResponse {
+    string economyId = 1;
+    repeated entries = 2;
+    varint field25 = 25;
+}
+
+message protobuf.common.rank.types.GetRankConfigurationsRequest {
+    repeated rankTypes = 1;
+    message includeSeasonRanks = 2;
+    varint field21 = 21;
+}
+
+message protobuf.common.rank.types.Level {
+    uint64 value = 1;
+    uint64 experienceToAchieveLevel = 2;
+    message imageAssetGuid = 3;
+    message descriptionSID = 4;
+    repeated offerAliases = 5;
+}
+
+message protobuf.common.rank.types.RankConfiguration {
+    message rankType = 1;
+    repeated levels = 2;
+    varint field29 = 29;
+}
+
+message protobuf.common.rank.types.GetRankConfigurationsResponse {
+    repeated configs = 1;
+    varint field25 = 25;
+}
+
+message protobuf.common.rank.types.GetRankLevelCostRequest {
+    message rankType = 1;
+    varint field2 = 2;
+}
+
+message protobuf.common.rank.types.RankLevelCost {
+    string currencyAlias = 1;
+    uint64 finalAmount = 2;
+    message originalAmount = 3;
+}
+
+message protobuf.common.rank.types.GetRankLevelCostResponse {
+    repeated costs = 1;
+    varint field24 = 24;
+}
+
+message protobuf.common.rank.types.GetRankStatusRequest {
+    repeated players = 1;
+    repeated rankTypes = 2;
+    int32 context = 3;
+    varint field21 = 21;
+}
+
+message protobuf.common.rank.types.RankStatus {
+    message rankType = 1;
+    uint64 currentLevel = 2;
+    uint64 acknowledgedLevel = 3;
+    uint64 levelExperience = 4;
+    uint64 totalExperience = 5;
+    message experienceRequiredForNextLevel = 6;
+    int32 includesReward = 7;
+    message experienceRemainingBeforeDailyCap = 8;
+    message dailyExperienceLimit = 9;
+}
+
+message protobuf.common.rank.types.PlayerRankStatus {
+    message player = 1;
+    repeated statuses = 2;
+    varint field31 = 31;
+}
+
+message protobuf.common.rank.types.GetRankStatusResponse {
+    repeated players = 1;
+    varint field25 = 25;
+}
+
+message protobuf.common.rank.types.GetXPModifiersRequest {
+    repeated players = 1;
+    varint field21 = 21;
+}
+
+message protobuf.common.rank.types.PlayerXPModifiers {
+    message player = 1;
+    repeated xpModifiers = 2;
+    varint field33 = 33;
+}
+
+message protobuf.common.rank.types.GetXPModifiersResponse {
+    repeated playerXPModifiers = 1;
+    varint field25 = 25;
+}
+
+message protobuf.common.rank.types.PurchaseRankLevelRequest {
+    message rankType = 1;
+    uint64 level = 2;
+    message price = 3;
+}
+
+message protobuf.common.rank.types.PurchaseRankLevelResponse {
+    message status = 1;
+}
+
+message protobuf.common.rank.types.LevelReward {
+    uint64 level = 1;
+    int32 hasReward = 2;
+}
+
+message protobuf.common.rank.types.RankUpStatus {
+    message rankType = 1;
+    uint64 previousLevel = 2;
+    uint64 currentLevel = 3;
+    message experienceRequiredForNextLevel = 4;
+    message player = 5;
+    int32 includesReward = 6;
+    message timestamp = 7;
+    repeated rewards = 8;
+    varint field20 = 20;
+}
+
+message protobuf.common.rank.types.RankUpNotification {
+    message rankStatus = 1;
+    message status = 2;
+    varint field28 = 28;
+    varint field34 = 34;
+}
+
+message protobuf.common.play.types.CollectionKey {
+    string collectionId = 1;
+    string collectionType = 2;
+}
+
+message protobuf.client.play.GetCollectionsByIdRequest {
+    repeated collectionKeyList = 1;
+    varint field26 = 26;
+}
+
+message protobuf.common.play.types.Resource {
+    message location = 1;
+    string kind = 2;
+}
+
+message protobuf.common.play.types.TextResource {
+    string sid = 1;
+    string kind = 2;
+}
+
+message protobuf.client.play.types.CollectionSlotMetaBase {
+    repeated resources = 6;
+    repeated textResources = 7;
+    varint field24 = 24;
+    varint field26 = 26;
+}
+
+message protobuf.client.play.types.CollectionSlotMetaTeaser {
+    int32 unlocked = 4;
+    message unlockedAt = 5;
+    message base = 9;
+}
+
+message protobuf.client.play.types.CollectionSlotMeta {
+    message teaser = 2;
+    message base = 3;
+    varint field23 = 23;
+    varint field28 = 28;
+}
+
+message protobuf.common.play.types.MatchmakingAttribute {
+    string key = 1;
+    repeated values = 2;
+}
+
+message protobuf.client.play.types.MatchmakingCommand {
+    string scenarioName = 1;
+    repeated attributes = 3;
+    repeated clientAttributeKeys = 4;
+    varint field27 = 27;
+}
+
+message protobuf.client.play.types.CollectionSlot {
+    string slotId = 1;
+    string mixId = 2;
+    message meta = 3;
+    message matchmakingCommand = 4;
+}
+
+message protobuf.client.play.types.MixMetaPvE {
+    int32 supportRandomPlayers = 1;
+}
+
+message protobuf.client.play.types.MixMeta {
+    message pvevp = 3;
+    message pve = 4;
+    message pvp = 5;
+}
+
+message protobuf.client.play.types.WrappedCollectionSlot {
+    string wrappedSlotId = 1;
+    message meta = 2;
+    repeated slots = 3;
+    repeated mixMetaList = 4;
+    varint field21 = 21;
+    varint field30 = 30;
+}
+
+message protobuf.client.play.types.CollectionCrate {
+    uint32 crateId = 1;
+    message meta = 2;
+    repeated slots = 3;
+    varint field34 = 34;
+}
+
+message protobuf.client.play.types.Collection {
+    string collectionId = 1;
+    string collectionType = 2;
+    string name = 3;
+    repeated slots = 4;
+    repeated crates = 5;
+    varint field26 = 26;
+    varint field30 = 30;
+}
+
+message protobuf.client.play.GetCollectionsByIdResponse {
+    repeated collectionList = 1;
+    varint field40 = 40;
+}
+
+message protobuf.client.play.GetMixesByIdRequest {
+    repeated mixIdList = 1;
+}
+
+message protobuf.client.play.MissingMix {
+    string mixId = 1;
+    string reason = 2;
+}
+
+message protobuf.common.play.types.AssetCategoryTagBooleanOverride {
+    repeated assetCategoryTags = 1;
+    int32 value = 2;
+}
+
+message protobuf.common.play.types.AssetCategoryTagBooleanTeamOverride {
+    repeated assetCategoryTags = 1;
+    int32 value = 2;
+    uint32 teamId = 3;
+}
+
+message protobuf.common.play.types.AssetCategoryBoolean {
+    int32 defaultValue = 1;
+    message overrides = 2;
+    repeated teamOverrides = 3;
+    varint field24 = 24;
+}
+
+message protobuf.common.play.types.AssetCategory {
+    string tagId = 1;
+    message boolean = 2;
+    varint field26 = 26;
+}
+
+message protobuf.common.play.types.MutatorBoolean {
+    int32 value = 1;
+}
+
+message protobuf.common.play.types.MutatorFloat {
+    float value = 1;
+}
+
+message protobuf.common.play.types.MutatorInt {
+    int32 value = 1;
+}
+
+message protobuf.common.play.types.MutatorSparseBooleanEntry {
+    uint32 index = 1;
+    int32 value = 2;
+}
+
+message protobuf.common.play.types.MutatorSparseBoolean {
+    int32 defaultValue = 1;
+    uint32 size = 2;
+    repeated sparseValues = 3;
+    varint field19 = 19;
+}
+
+message protobuf.common.play.types.MutatorSparseFloatEntry {
+    uint32 index = 1;
+    float value = 2;
+}
+
+message protobuf.common.play.types.MutatorSparseFloat {
+    float defaultValue = 1;
+    uint32 size = 2;
+    repeated sparseValues = 3;
+    varint field19 = 19;
+}
+
+message protobuf.common.play.types.MutatorSparseInt {
+    int32 defaultValue = 1;
+    uint32 size = 2;
+    repeated sparseValues = 3;
+    varint field19 = 19;
+}
+
+message protobuf.common.play.types.MutatorString {
+    string value = 1;
+}
+
+message protobuf.common.play.types.MutatorKind {
+    fixed64 field1 = 1;
+    message mutatorBoolean = 4;
+    message mutatorString = 5;
+    message mutatorFloat = 6;
+    message mutatorInt = 7;
+    message mutatorSparseBoolean = 8;
+    message mutatorSparseInt = 9;
+    varint field19 = 19;
+    varint field22 = 22;
+    varint field24 = 24;
+}
+
+message protobuf.common.play.types.Mutator {
+    string name = 1;
+    string category = 2;
+    message kind = 3;
+    string id = 4;
+}
+
+message protobuf.common.play.types.MapEntry {
+    string levelName = 1;
+    string gameMode = 2;
+    uint32 gameSize = 3;
+    uint32 rounds = 4;
+    repeated mutators = 5;
+    string levelLocation = 6;
+    uint32 preRoundSize = 7;
+    uint32 warmUpSize = 8;
+    uint32 allowedSpectators = 9;
+    varint field32 = 32;
+}
+
+message protobuf.common.play.types.MapRotation {
+    repeated maps = 1;
+    int32 rotationBehavior = 2;
+    int32 roundBehavior = 3;
+    varint field38 = 38;
+}
+
+message protobuf.common.play.types.PS5Meta {
+    string activityId = 1;
+}
+
+message protobuf.common.play.types.FirstPartyMeta {
+    message ps5Meta = 1;
+    varint field22 = 22;
+}
+
+message protobuf.common.play.types.MixMetaExt {
+    repeated firstPartyMeta = 1;
+    message progressionMode = 2;
+    varint field21 = 21;
+}
+
+message protobuf.client.play.types.Mix {
+    string mixId = 1;
+    string mixType = 2;
+    string name = 3;
+    message mixMeta = 4;
+    message presetName = 5;
+    repeated mutators = 9;
+    message mapRotation = 10;
+    repeated assetCategories = 11;
+    message progressionMode = 12;
+    repeated xpModifiers = 13;
+    message mixMetaExt = 14;
+    varint field25 = 25;
+    varint field32 = 32;
+    varint field33 = 33;
+}
+
+message protobuf.client.play.GetMixesByIdResponse {
+    repeated mixes = 1;
+    repeated missingMixes = 2;
+    varint field26 = 26;
+    varint field55 = 55;
+}
+
+message protobuf.client.play.GetScheduledCollectionsRequest {
+    string protocolVersion = 1;
+}
+
+message protobuf.client.communitygames.AddFollowedHostRequest {
+    message host = 1;
+}
+
+message protobuf.client.communitygames.PlayerListsPerAccountLimitReachedError {
+    int32 limit = 1;
+}
+
+message protobuf.client.communitygames.PlayerListsPerAccountError {
+    message limitReached = 1;
+    varint field19 = 19;
+}
+
+message protobuf.client.communitygames.PlayerListsPerAccountResult {
+    message error = 1;
+    message success = 2;
+    varint field18 = 18;
+    varint field21 = 21;
+}
+
+message protobuf.client.communitygames.AddFollowedHostResponse {
+    message result = 1;
+}
+
+message protobuf.common.adminserver.BanCommand {
+    message player = 1;
+    message reason = 2;
+}
+
+message protobuf.common.adminserver.GameSessionControlCommand {
+    message restartRound = 1;
+    message startNextRound = 2;
+    message startNextLevel = 3;
+}
+
+message protobuf.common.adminserver.ServerLifeCycleCommand {
+    message shutDownEOR = 1;
+    message shutDownNow = 2;
+    varint field18 = 18;
+}
+
+message protobuf.common.adminserver.AdminCommandType {
+    message serverLifeCycleCommand = 1;
+    message kickCommand = 2;
+    message banCommand = 3;
+    message gameSessionControlCommand = 4;
+    message unbanCommand = 5;
+    varint field20 = 20;
+    varint field21 = 21;
+    varint field22 = 22;
+}
+
+message protobuf.client.communitygames.AdminCommandRequest {
+    string serverId = 1;
+    message command = 2;
+}
+
+message protobuf.common.adminserver.EmptySuccessResult {
+    string debugMessage = 1;
+}
+
+message protobuf.common.adminserver.ErrorResult {
+    int32 errorCode = 1;
+    string errorMessage = 2;
+}
+
+message protobuf.common.adminserver.AdminCommandResultType {
+    message successResult = 1;
+    message errorResult = 2;
+    varint field22 = 22;
+    varint field23 = 23;
+}
+
+message protobuf.client.communitygames.AdminCommandResponse {
+    message result = 1;
+}
+
+message protobuf.client.communitygames.BanPlayerRequest {
+    message playerToBan = 1;
+}
+
+message protobuf.common.communitygames.types.BlazeGame {
+    uint64 gameId = 1;
+}
+
+message protobuf.client.communitygames.CreateGameTemplateResponse {
+    message game = 1;
+    string pingSite = 2;
+}
+
+message protobuf.client.communitygames.error.types.BlazeError {
+    int32 blazeErrorCode = 1;
+}
+
+message protobuf.client.communitygames.error.types.CreateGameTemplateError {
+    int32 createGameTemplateErrorCode = 1;
+}
+
+message protobuf.client.communitygames.CreateGameTemplateResponseV2 {
+    message success = 1;
+    message error = 2;
+    message blazeError = 3;
+}
+
+message protobuf.common.communitygames.types.GameServerMessage {
+    string kind = 1;
+    string text = 2;
+}
+
+message protobuf.common.communitygames.types.GameServerSettings {
+    string name = 1;
+    message description = 2;
+    repeated messages = 3;
+    message configName = 4;
+    message configDescription = 5;
+    int32 phantomGameState = 6;
+    varint field26 = 26;
+}
+
+message protobuf.common.communitygames.types.InternalTeamStructure {
+    int32 teamId = 1;
+    int32 capacity = 2;
+    int32 capacityType = 3;
+}
+
+message protobuf.common.communitygames.types.TeamComposition {
+    repeated teams = 1;
+    repeated internalTeams = 2;
+    int32 balancingMethod = 3;
+    varint field19 = 19;
+    varint field20 = 20;
+}
+
+message protobuf.common.play.types.InputMethodRestrictions {
+    varint field1 = 1;
+}
+
+message protobuf.common.play.types.PlatformRestrictions {
+    varint field1 = 1;
+}
+
+message protobuf.common.play.types.Restrictions {
+    message platformRestrictions = 1;
+    message inputMethodRestrictions = 2;
+}
+
+message protobuf.client.communitygames.CreatePlaygroundRequest {
+    string blueprintType = 2;
+    string name = 3;
+    message description = 4;
+    repeated mutators = 5;
+    message mapRotation = 6;
+    message secret = 7;
+    message serverSettings = 9;
+    message restrictions = 10;
+    string modRules = 11;
+    repeated assetCategories = 12;
+    message teamComposition = 13;
+    varint field25 = 25;
+    varint field32 = 32;
+}
+
+message protobuf.common.play.types.Compressed {
+    string compiledModRules = 1;
+    int32 rulesVersion = 2;
+    int32 inflatedSize = 3;
+}
+
+message protobuf.common.play.types.Uncompressed {
+    string compiledModRules = 1;
+    int32 rulesVersion = 2;
+}
+
+message protobuf.common.play.types.CompiledRules {
+    message uncompressed = 1;
+    message compressed = 2;
+    varint field23 = 23;
+}
+
+message protobuf.common.communitygames.types.CompatibleModRules {
+    string rules = 1;
+    int32 rulesVersion = 3;
+    message compiled = 4;
+}
+
+message protobuf.common.communitygames.types.IncompatibleModRules {
+    string rules = 1;
+    int32 rulesVersion = 2;
+    int32 blueprintRulesVersion = 3;
+}
+
+message protobuf.common.communitygames.types.OriginalModRules {
+    message compatibleRules = 1;
+    message incompatibleRules = 2;
+    varint field23 = 23;
+    varint field25 = 25;
+}
+
+message protobuf.common.communitygames.types.Playground {
+    string playgroundId = 1;
+    fixed64 field2 = 2;
+    string blueprintType = 3;
+    string name = 4;
+    string description = 5;
+    repeated mutators = 6;
+    message mapRotation = 7;
+    int32 state = 8;
+    string checksum = 9;
+    string secret = 10;
+    message createdAt = 11;
+    message updatedAt = 12;
+    message serverSettings = 13;
+    message owner = 14;
+    message restrictions = 15;
+    message modRules = 16;
+    repeated assetCategories = 17;
+    message teamComposition = 18;
+    varint field25 = 25;
+    varint field32 = 32;
+}
+
+message protobuf.client.communitygames.CreatePlaygroundResponse {
+    message playground = 1;
+}
+
+message protobuf.client.communitygames.DeletePlaygroundRequest {
+    string playgroundId = 1;
+}
+
+message protobuf.client.communitygames.GetBlueprintsByIdRequest {
+    repeated blueprintIds = 1;
+    string locale = 2;
+    varint field3 = 3;
+}
+
+message protobuf.common.communitygames.types.TranslationMetadata {
+    string kind = 1;
+    string translationId = 2;
+}
+
+message protobuf.common.communitygames.types.Metadata {
+    repeated translations = 1;
+    repeated resources = 2;
+    varint field24 = 24;
+    varint field26 = 26;
+}
+
+message protobuf.common.communitygames.types.AvailableAssetCategoryTag {
+    string tagId = 1;
+    string name = 2;
+    repeated childrenTags = 3;
+    message metadata = 4;
+}
+
+message protobuf.common.communitygames.types.AvailableAssetCategories {
+    repeated rootTags = 1;
+    repeated tags = 2;
+    varint field33 = 33;
+}
+
+message protobuf.common.communitygames.types.SparseIntValues {
+    varint field1 = 1;
+}
+
+message protobuf.common.communitygames.types.AvailableIntValues {
+    message range = 1;
+    message sparseValues = 2;
+    varint field19 = 19;
+    varint field24 = 24;
+}
+
+message protobuf.common.communitygames.types.AvailableIntValue {
+    int32 defaultValue = 1;
+    message availableValues = 2;
+}
+
+message protobuf.common.communitygames.types.FloatRange {
+    float minValue = 1;
+    float maxValue = 2;
+}
+
+message protobuf.common.communitygames.types.SparseFloatValues {
+    fixed32 field1 = 1;
+}
+
+message protobuf.common.communitygames.types.AvailableFloatValues {
+    message range = 1;
+    message sparseValues = 2;
+    varint field19 = 19;
+    varint field24 = 24;
+}
+
+message protobuf.common.communitygames.types.AvailableMutatorFloatValues {
+    message mutator = 1;
+    message availableValues = 2;
+}
+
+message protobuf.common.communitygames.types.AvailableMutatorIntValues {
+    message mutator = 1;
+    message availableValues = 2;
+}
+
+message protobuf.common.communitygames.types.AvailableMutatorSparseFloatValues {
+    message mutator = 1;
+    message availableValues = 2;
+}
+
+message protobuf.common.communitygames.types.AvailableMutatorSparseIntValues {
+    message mutator = 1;
+    message availableValues = 2;
+}
+
+message protobuf.common.communitygames.types.AvailableMutatorKind {
+    fixed64 field1 = 1;
+    message mutatorBoolean = 4;
+    message mutatorString = 7;
+    message mutatorFloatValues = 8;
+    message mutatorIntValues = 9;
+    message mutatorSparseBoolean = 10;
+    message mutatorSparseIntValues = 11;
+    varint field19 = 19;
+    varint field22 = 22;
+    varint field24 = 24;
+}
+
+message protobuf.common.communitygames.types.AvailableMutator {
+    string name = 1;
+    string category = 2;
+    message kind = 3;
+    message metadata = 4;
+    string id = 5;
+}
+
+message protobuf.common.communitygames.types.AvailableMapEntry {
+    string levelName = 1;
+    string gameMode = 2;
+    string levelLocation = 3;
+    message gameSize = 4;
+    message rounds = 5;
+    message preRoundSize = 6;
+    message warmUpSize = 7;
+    message allowedSpectators = 8;
+    repeated mutators = 9;
+    message metadata = 10;
+    varint field34 = 34;
+}
+
+message protobuf.common.communitygames.types.AvailableGameData {
+    repeated mutators = 1;
+    repeated maps = 2;
+    message modRules = 4;
+    message assetCategories = 5;
+    varint field34 = 34;
+    varint field47 = 47;
+}
+
+message protobuf.common.communitygames.types.AvailableTag {
+    string id = 1;
+    message metadata = 2;
+    int32 category = 3;
+}
+
+message protobuf.common.communitygames.types.PlaygroundConstraints {
+    int32 maxNameSize = 1;
+    int32 maxDescriptionSize = 2;
+    int32 maxSecretSize = 3;
+    int32 maxMapsInRotation = 4;
+    int32 maxMutators = 5;
+    int32 maxConfigNameSize = 6;
+    int32 maxConfigDescriptionSize = 7;
+}
+
+message protobuf.common.communitygames.types.Blueprint {
+    string blueprintType = 1;
+    string name = 2;
+    message availableGameData = 3;
+    message metadata = 4;
+    string customData = 5;
+    message playgroundConstraints = 6;
+    repeated availableTags = 7;
+    varint field25 = 25;
+}
+
+message protobuf.client.communitygames.GetBlueprintsByIdResponse {
+    repeated blueprints = 1;
+    varint field41 = 41;
+}
+
+message protobuf.client.communitygames.GetConstraintsResponse {
+    message globalConstraints = 1;
+}
+
+message protobuf.client.communitygames.GetDetailedServerInfoRequest {
+    string serverId = 1;
+}
+
+message protobuf.client.communitygames.browser.types.PlayerCountInfo {
+    uint32 playerCount = 3;
+    uint32 gameSize = 4;
+}
+
+message protobuf.common.communitygames.types.Tag {
+    string id = 1;
+    int32 sortOrder = 2;
+    message metadata = 3;
+}
+
+message protobuf.client.communitygames.browser.types.ServerDetailedInfo {
+    message playgroundName = 1;
+    message playgroundDescription = 2;
+    message owner = 3;
+    string pingSite = 4;
+    repeated mutators = 5;
+    message mapRotation = 6;
+    message playerCountInfo = 7;
+    int32 progressPercentage = 8;
+    message serverSettings = 9;
+    repeated tags = 10;
+    repeated assetCategories = 11;
+    message currentMapIndex = 12;
+    message teamComposition = 13;
+    message progressionMode = 14;
+    string serverId = 15;
+    message configCreator = 16;
+    varint field25 = 25;
+    varint field32 = 32;
+}
+
+message protobuf.client.communitygames.error.types.DetailedServerInfoError {
+    int32 detailedServerInfoErrorCode = 1;
+}
+
+message protobuf.client.communitygames.GetDetailedServerInfoResponseV2 {
+    message success = 1;
+    message error = 2;
+    varint field19 = 19;
+    varint field62 = 62;
+}
+
+message protobuf.common.communitygames.types.PingSiteLatency {
+    string alias = 1;
+    int32 latencyMS = 2;
+}
+
+message protobuf.client.communitygames.browser.types.ClientInfo {
+    string protocolVersion = 1;
+    varint field2 = 2;
+    repeated allowedPlatformList = 3;
+    repeated ownerList = 4;
+    varint field21 = 21;
+    varint field23 = 23;
+}
+
+message protobuf.client.communitygames.browser.types.MutatorFilter {
+    string name = 1;
+    string id = 2;
+    message kind = 3;
+}
+
+message protobuf.client.communitygames.browser.types.SimpleTag {
+    string id = 1;
+}
+
+message protobuf.client.communitygames.browser.types.TagFilter {
+    repeated desired = 1;
+    repeated undesired = 2;
+    varint field22 = 22;
+}
+
+message protobuf.client.communitygames.browser.types.GamePlayFilters {
+    repeated gameModeList = 1;
+    repeated levelNameList = 2;
+    message desiredPlayerSlotsRange = 3;
+    repeated gameSizeList = 4;
+    repeated mutators = 5;
+    repeated adventureIdList = 6;
+    message tags = 7;
+    message availablePlayerSlotsRange = 8;
+    varint field21 = 21;
+    varint field22 = 22;
+    varint field28 = 28;
+}
+
+message protobuf.client.communitygames.browser.types.ServerPropertyFilters {
+    message serverNameQuery = 1;
+    repeated pingSiteAliasList = 2;
+    varint field3 = 3;
+    varint field4 = 4;
+    varint field5 = 5;
+    varint field6 = 6;
+    repeated tickRate = 7;
+}
+
+message protobuf.client.communitygames.browser.types.Sorting {
+    int32 sortBy = 1;
+    int32 sortOrder = 2;
+}
+
+message protobuf.client.communitygames.GetFilteredGameServersRequest {
+    message gamePlayFilters = 1;
+    message clientInfo = 2;
+    message serverPropertyFilters = 3;
+    message sorting = 4;
+    uint32 maxResults = 5;
+}
+
+message protobuf.client.communitygames.browser.types.ServerTag {
+    string id = 1;
+    uint32 sortOrder = 2;
+}
+
+message protobuf.client.communitygames.browser.types.ServerInfo {
+    string serverId = 1;
+    string serverName = 2;
+    message blazeGameId = 3;
+    message playerCountInfo = 4;
+    string pingSite = 5;
+    string gameMode = 6;
+    string levelName = 7;
+    message owner = 8;
+    int32 progressPercentage = 9;
+    int32 serverType = 10;
+    int32 upvotes = 13;
+    message adventureId = 14;
+    message latency = 15;
+    int32 passwordBehaviour = 16;
+    repeated tags = 17;
+    message queueCountInfo = 18;
+    message score = 19;
+    varint field23 = 23;
+}
+
+message protobuf.client.communitygames.GetFilteredGameServersResponse {
+    repeated serverInfoList = 1;
+    uint32 totalResults = 2;
+    message trackingTag = 3;
+    varint field60 = 60;
+}
+
+message protobuf.common.communitygames.types.PlaygroundFilter {
+    int32 mutatorsFilter = 1;
+    varint field2 = 2;
+}
+
+message protobuf.client.communitygames.GetPlaygroundRequest {
+    string playgroundId = 2;
+    message playgroundFilter = 4;
+}
+
+message protobuf.client.communitygames.PlaygroundResponse {
+    message originalPlayground = 1;
+    message validatedPlayground = 2;
+    repeated tags = 3;
+    message progressionMode = 4;
+    varint field25 = 25;
+}
+
+message protobuf.client.communitygames.error.types.FetchPlaygroundError {
+    int32 fetchPlaygroundErrorCode = 1;
+}
+
+message protobuf.client.communitygames.GetPlaygroundResponseV2 {
+    message success = 1;
+    message error = 2;
+    varint field19 = 19;
+    varint field29 = 29;
+}
+
+message protobuf.common.communitygames.types.BlueprintInfo {
+    string blueprintType = 1;
+    string blueprintId = 2;
+}
+
+message protobuf.client.communitygames.GetScheduledBlueprintsResponse {
+    repeated blueprints = 1;
+    varint field26 = 26;
+}
+
+message protobuf.client.communitygames.GetSharedPlaygroundRequest {
+    string shortCode = 2;
+    message playgroundFilter = 3;
+}
+
+message protobuf.client.communitygames.IsFollowableHostResponse {
+    int32 followable = 1;
+}
+
+message protobuf.client.communitygames.LaunchableId {
+    string adventureId = 1;
+    string presetId = 2;
+    string shortCode = 3;
+    string playgroundId = 4;
+}
+
+message protobuf.common.communitygames.types.GroupJoin {
+    int64 groupId = 1;
+}
+
+message protobuf.common.communitygames.types.JoinData {
+    message groupJoin = 1;
+    varint field19 = 19;
+}
+
+message protobuf.client.communitygames.LaunchGameRequest {
+    message launchableId = 1;
+    message secret = 3;
+    message serverSettings = 4;
+    message restrictions = 5;
+    repeated pingSiteLatencyList = 6;
+    message joinData = 7;
+    message configCreator = 8;
+    varint field23 = 23;
+}
+
+message protobuf.client.communitygames.LaunchPhantomGameRequest {
+    string serverId = 1;
+    message joinData = 3;
+}
+
+message protobuf.client.communitygames.ListBannedPlayersResponse {
+    repeated bannedPlayerList = 1;
+    varint field21 = 21;
+}
+
+message protobuf.client.communitygames.ListFollowedHostsResponse {
+    repeated hosts = 1;
+    int32 total = 2;
+    varint field21 = 21;
+}
+
+message protobuf.client.communitygames.ListFollowedServersRequest {
+    int32 maxResults = 1;
+}
+
+message protobuf.client.communitygames.ListFollowedServersResponse {
+    repeated serverInfoList = 1;
+    uint32 totalServers = 2;
+    varint field60 = 60;
+}
+
+message protobuf.client.communitygames.ListPlaygroundsByOwnerRequest {
+    string blueprintType = 2;
+}
+
+message protobuf.client.communitygames.ListPlaygroundsByOwnerResponseV2 {
+    message success = 1;
+    message error = 2;
+    varint field19 = 19;
+    varint field23 = 23;
+}
+
+message protobuf.client.communitygames.RevokePlayerBanRequest {
+    message banned = 1;
+}
+
+message protobuf.client.communitygames.UpVoteByAdventureRequest {
+    string adventureId = 1;
+}
+
+message protobuf.client.communitygames.UpVoteByAdventureResponse {
+    int32 result = 1;
+    int32 upVotes = 2;
+}
+
+message protobuf.client.communitygames.UpdatePlaygroundRequest {
+    message newPlayground = 2;
+}
+
+message protobuf.common.communitygames.types.MutatorCategory {
+    string name = 1;
+    repeated items = 2;
+    varint field23 = 23;
+}
+
+message protobuf.common.communitygames.types.MutatorItem {
+    string mutatorName = 1;
+    message category = 2;
+    varint field27 = 27;
+}
+
+message protobuf.common.communitygames.types.MutatorMetadata {
+    repeated items = 1;
+    varint field23 = 23;
+}
+
+message protobuf.common.communitygames.types.PlaygroundPreset {
+    string presetId = 1;
+    string blueprintType = 2;
+    message mapRotation = 3;
+    repeated mutators = 4;
+    repeated assetCategories = 5;
+    message modRules = 6;
+    message restrictions = 7;
+    message meta = 8;
+    message teamComposition = 9;
+    varint field25 = 25;
+    varint field32 = 32;
+}
+
+message protobuf.common.communitygames.types.BlueprintCustomData {
+    message mutatorMetadata = 1;
+    repeated standardPresets = 3;
+    repeated scriptedPresets = 4;
+    varint field46 = 46;
+}
+
+message protobuf.common.config.types.GameSettings {
+    repeated mutators = 1;
+    varint field32 = 32;
+}
+
+message protobuf.common.config.types.ProgressionEntry {
+    string progressionMode = 1;
+    repeated progressibles = 2;
+    varint field32 = 32;
+}
+
+message protobuf.common.config.types.ProgressionConfigType {
+    repeated entries = 1;
+    varint field27 = 27;
+}
+
+message protobuf.common.config.types.ConfigRevision {
+    string configType = 1;
+    string revisionId = 2;
+    message updatedAt = 3;
+    string data = 4;
+    string name = 5;
+    string description = 6;
+}
+
+message protobuf.common.config.types.GetConfigResponse {
+    message configRevision = 1;
+}
+
+message protobuf.client.first_party.GetStoreCatalogRequest {
+    string locale = 2;
+    int32 includeDetails = 3;
+    message titleId = 4;
+}
+
+message protobuf.client.first_party.OfferDescription {
+    message short = 1;
+    message long = 2;
+}
+
+message protobuf.client.first_party.OfferPrice {
+    string displayPrice = 1;
+    message displayListPrice = 2;
+    message currency = 4;
+    message price = 5;
+    message listPrice = 6;
+}
+
+message protobuf.client.first_party.OfferState {
+    int32 isPreorder = 1;
+}
+
+message protobuf.client.first_party.OfferDetails {
+    string name = 1;
+    message description = 2;
+    message price = 3;
+    message state = 5;
+}
+
+message protobuf.client.first_party.OfferIdOrigin {
+    string offerId = 1;
+}
+
+message protobuf.client.first_party.OfferIdPlayStation {
+    string skuId = 1;
+    uint64 serviceLabel = 2;
+}
+
+message protobuf.client.first_party.OfferIdXbox {
+    string productId = 1;
+    string storeId = 2;
+}
+
+message protobuf.client.first_party.Offer {
+    message xbox = 1;
+    message ps = 2;
+    message pc = 3;
+    string crossPlatformId = 4;
+    message details = 6;
+    varint field22 = 22;
+    varint field23 = 23;
+    varint field26 = 26;
+}
+
+message protobuf.client.first_party.GetStoreCatalogResponse {
+    repeated offers = 1;
+    varint field27 = 27;
+}
+
+message protobuf.client.first_party.PinPurchaseEvent {
+    string displayPrice = 2;
+    message price = 3;
+    message currency = 4;
+}
+
+message protobuf.client.first_party.PinEvent {
+    message xbox = 1;
+    message ps = 2;
+    message pc = 3;
+    string transactionId = 4;
+    message purchase = 5;
+    varint field22 = 22;
+    varint field23 = 23;
+    varint field26 = 26;
+}
+
+message protobuf.client.first_party.OnPurchaseEndRequest {
+    string crossPlatformOfferId = 1;
+    int32 result = 2;
+    message pin = 5;
+}
+
+message protobuf.common.store.types.OfferIdentifier {
+    string marketplace = 1;
+    string firstParty = 2;
+}
+
+message protobuf.common.inventory.types.ContentSource {
+    string sid = 1;
+}
+
+message protobuf.common.inventory.types.ItemUpdate {
+    string itemId = 1;
+    int32 itemType = 2;
+    message source = 5;
+}
+
+message protobuf.common.inventory.types.WalletUpdate {
+    string currency = 1;
+    int64 balance = 2;
+    int64 balanceDelta = 3;
+    message source = 4;
+}
+
+message protobuf.common.inventory.types.XPModifierUpdate {
+    repeated modifiers = 1;
+    message source = 2;
+    varint field33 = 33;
+}
+
+message protobuf.common.inventory.types.InventoryEvent {
+    repeated wallet = 1;
+    repeated items = 2;
+    message playerCard = 3;
+    uint64 offset = 4;
+    message timestamp = 5;
+    int32 isSilent = 6;
+    message xpModifier = 7;
+    varint field25 = 25;
+    varint field26 = 26;
+}
+
+message protobuf.client.first_party.OnPurchaseEndResponse {
+    int32 valueTransferResult = 1;
+    message event = 3;
+}
+
+message protobuf.client.first_party.OnPurchaseStartRequest {
+    string crossPlatformOfferId = 1;
+    message economyId = 2;
+    message pin = 5;
+}
+
+message protobuf.client.first_party.OnPurchaseStartResponse {
+    int32 validationResult = 1;
+}
+
+message protobuf.client.first_party.TransferValueResponse {
+    int32 valueTransferResult = 1;
+}
+
+message protobuf.client.inventory.GetPlayerInventoryRequest {
+    int32 inventoryType = 1;
+    message since = 2;
+    int32 excludeContentSources = 3;
+    int32 sendInventoryTelemetry = 4;
+}
+
+message protobuf.common.inventory.types.CharacterLoadoutMapping {
+    string lastPlayedCharacterItemId = 1;
+}
+
+message protobuf.common.inventory.types.IndexedItems {
+    int32 key = 1;
+    string value = 2;
+}
+
+message protobuf.common.inventory.types.GameplayLoadoutSlot {
+    string name = 1;
+    message abilities = 2;
+    uint64 itemRevision = 3;
+    string loadoutId = 4;
+}
+
+message protobuf.common.inventory.types.LoadoutItem {
+    string itemId = 1;
+    varint field3 = 3;
+    message name = 4;
+    repeated equippedItemIds = 5;
+    uint64 itemRevision = 25;
+}
+
+message protobuf.common.inventory.types.Item {
+    string itemId = 1;
+    message loadout = 7;
+    message source = 8;
+}
+
+message protobuf.common.inventory.types.GameplayInventory {
+    repeated items = 1;
+    repeated loadoutSlots = 2;
+    message lastPlayedLoadoutItemId = 3;
+    message lastPlayedCharacterItemId = 4;
+    repeated lastPlayedCharacters = 5;
+    varint field22 = 22;
+    varint field26 = 26;
+    varint field29 = 29;
+}
+
+message protobuf.common.inventory.types.PlayerCardInventory {
+    repeated items = 1;
+    message playerCardLoadout = 2;
+    varint field26 = 26;
+}
+
+message protobuf.common.inventory.types.PlayerInventory {
+    message player = 1;
+    string economyId = 3;
+    message gameplay = 4;
+    message playerCard = 5;
+    varint field25 = 25;
+    varint field37 = 37;
+}
+
+message protobuf.client.inventory.GetPlayerInventoryResponse {
+    message inventory = 1;
+    message timestamp = 2;
+}
+
+message protobuf.client.inventory.GetPlayerWalletsRequest {
+    int32 sendInventoryTelemetry = 1;
+}
+
+message protobuf.common.inventory.types.Wallet {
+    string currency = 1;
+    int64 balance = 2;
+}
+
+message protobuf.client.inventory.GetPlayerWalletsResponse {
+    repeated wallets = 1;
+    message timestamp = 2;
+    varint field23 = 23;
+}
+
+message protobuf.client.inventory.GetPotentialItemSourcesRequest {
+    repeated itemIds = 1;
+}
+
+message protobuf.common.inventory.types.PotentialItemSource {
+    string itemId = 1;
+    repeated sources = 2;
+    varint field21 = 21;
+}
+
+message protobuf.client.inventory.InventoryNotificationsRequest {
+    message offset = 1;
+    message cutoff = 2;
+}
+
+message protobuf.client.inventory.UpdateLastPlayedDataRequest {
+    message loadoutItemId = 1;
+    message loadoutCharacterItemId = 2;
+    repeated lastPlayedCharacters = 3;
+    varint field22 = 22;
+}
+
+message protobuf.common.inventory.types.DogtagVictim {
+    int64 personaId = 1;
+    string aiName = 2;
+}
+
+message protobuf.common.inventory.types.DogTag {
+    string ticonId = 1;
+    message timestamp = 2;
+    uint32 takenCount = 3;
+    message personaId = 4;
+    uint64 playerRank = 5;
+    message victim = 6;
+    string background = 7;
+}
+
+message protobuf.common.inventory.types.PlayerDogTags {
+    message player = 1;
+    repeated dogTags = 2;
+    varint field34 = 34;
+}
+
+message protobuf.common.inventory.types.GetDogTagsResponse {
+    repeated players = 1;
+    varint field25 = 25;
+}
+
+message protobuf.common.inventory.types.GetInventoriesResponse {
+    repeated inventories = 1;
+    varint field27 = 27;
+}
+
+message protobuf.common.inventory.types.GetLoadoutsRequest {
+    repeated players = 1;
+    int32 inventoryType = 2;
+    varint field21 = 21;
+}
+
+message protobuf.common.inventory.playercard.types.PlayerCardBadge {
+    string itemId = 1;
+    uint32 masteryLevel = 2;
+    uint32 tier = 3;
+}
+
+message protobuf.common.inventory.playercard.types.PlayerCardLoadout {
+    int32 key = 1;
+    message value = 2;
+}
+
+message protobuf.common.inventory.playercard.types.PlayerCardLoadouts {
+    repeated cards = 1;
+    varint field40 = 40;
+}
+
+message protobuf.common.inventory.types.PlayerLoadouts {
+    message gameplay = 1;
+    message playerCard = 2;
+    varint field23 = 23;
+}
+
+message protobuf.common.inventory.types.GetLoadoutsResponse {
+    message playerLoadouts = 1;
+}
+
+message protobuf.common.inventory.types.GetWalletsResponse {
+    repeated wallets = 1;
+    varint field23 = 23;
+}
+
+message protobuf.common.inventory.types.InventoryNotification {
+    message event = 1;
+    message status = 2;
+    varint field28 = 28;
+    varint field36 = 36;
+}
+
+message protobuf.common.inventory.types.LoadoutItemToUpdate {
+    message name = 2;
+    uint64 itemRevision = 4;
+    string existingItemId = 5;
+    int32 newGameplayLoadoutType = 6;
+    repeated equippedIndexedItemIds = 7;
+    varint field25 = 25;
+}
+
+message protobuf.common.inventory.types.UpdateLoadoutItemsRequest {
+    repeated loadoutItems = 1;
+    varint field31 = 31;
+}
+
+message protobuf.common.inventory.types.UpdateLoadoutItemsResponse {
+    repeated loadoutItems = 1;
+    varint field30 = 30;
+}
+
+message protobuf.common.localization.types.CategoryIdList {
+    varint field1 = 1;
+}
+
+message protobuf.common.localization.types.SidList {
+    repeated sids = 1;
+}
+
+message protobuf.common.localization.types.TranslationsQuery {
+    message sidList = 1;
+    message categoryIdList = 2;
+    message subCategoryIdList = 3;
+}
+
+message protobuf.client.localization.GetTranslationsRequest {
+    message translationsQuery = 1;
+    message fetchFrom = 4;
+}
+
+message protobuf.common.localization.types.LocalizedText {
+    string sid = 1;
+    string localizedText = 2;
+    int32 categoryId = 3;
+}
+
+message protobuf.client.localization.GetTranslationsResponse {
+    repeated localizedTexts = 3;
+    message fetchedUntil = 5;
+    varint field27 = 27;
+}
+
+message protobuf.common.quest.types.QuestDefinitionId {
+    string categoryId = 2;
+    string questId = 3;
+}
+
+message protobuf.common.quest.types.EnrollContractRequest {
+    message questId = 1;
+}
+
+message protobuf.common.quest.types.QuestInstanceProgress {
+    string key = 1;
+    fixed64 field2 = 2;
+    message field3 = 3;
+}
+
+message protobuf.common.quest.types.QuestInstance {
+    string questId = 1;
+    string instanceId = 2;
+    message progress = 5;
+    varint field6 = 6;
+    repeated flags = 7;
+    message enrolledTime = 8;
+    varint field9 = 9;
+    varint field10 = 10;
+}
+
+message protobuf.common.quest.types.QuestProgressData {
+    string categoryId = 1;
+    repeated instances = 2;
+    varint field39 = 39;
+}
+
+message protobuf.common.quest.types.EnrollContractResponse {
+    repeated progress = 1;
+    varint field27 = 27;
+}
+
+message protobuf.common.quest.types.GetDefinitionsRequest {
+    string viewId = 1;
+}
+
+message protobuf.common.quest.types.QuestDefinition {
+    string key = 1;
+    string value = 2;
+}
+
+message protobuf.common.quest.types.GetDefinitionsResponse {
+    repeated quests = 1;
+    repeated notFoundQuests = 2;
+    varint field26 = 26;
+    varint field35 = 35;
+}
+
+message protobuf.common.quest.types.FilterMastery {
+    uint32 masteryLevel = 1;
+}
+
+message protobuf.common.quest.types.Rule {
+    message mastery = 2;
+    int32 filterType = 3;
+    varint field19 = 19;
+}
+
+message protobuf.common.quest.types.ListProgressableRequest {
+    message player = 1;
+    string viewId = 2;
+    string updateId = 3;
+    repeated exclusions = 4;
+    varint field21 = 21;
+}
+
+message protobuf.common.quest.types.CategoryQuestSelector {
+    string categoryId = 1;
+}
+
+message protobuf.common.quest.types.UnenrollRequest {
+    message byInstanceId = 1;
+    message byCategory = 2;
+    message byView = 3;
+}
+
+message protobuf.common.quest.types.UnenrollResponse {
+    string questId = 1;
+    string instanceId = 2;
+}
+
+message protobuf.shared.awarddata.AchievementData {
+    int32 id = 1;
+    int32 completionValue = 2;
+    int32 counterAsProgressionSource = 3;
+}
+
+message protobuf.shared.awarddata.AwardAxiomValue {
+    int32 boolValue = 1;
+    fixed64 field2 = 2;
+    varint field3 = 3;
+    message field4 = 4;
+}
+
+message protobuf.shared.awarddata.AwardAxiomParameterDefinition {
+    string valueType = 1;
+    message immediateValue = 2;
+    string eventParameter = 3;
+    string eventParameterKey = 4;
+}
+
+message protobuf.shared.awarddata.AwardAxiomFilterDefinition {
+    message leftParameter = 1;
+    string operation = 2;
+    message rightParameter = 3;
+}
+
+message protobuf.shared.awarddata.AwardAxiomDefinition {
+    string statEvent = 1;
+    repeated filters = 2;
+    repeated outputValues = 3;
+    string valueOperation = 4;
+    varint field26 = 26;
+    varint field32 = 32;
+}
+
+message protobuf.shared.awarddata.AwardCriterionDefinition {
+    string code = 1;
+    int32 completionValue = 2;
+    int32 countEvents = 3;
+    string counterType = 4;
+    repeated axioms = 5;
+    string descriptionSid = 6;
+    string outputValuesOperator = 7;
+    fixed64 field8 = 8;
+    varint field36 = 36;
+}
+
+message protobuf.shared.awarddata.AwardDependency {
+    string awardCode = 1;
+    int32 count = 2;
+    int32 inRoundCompletion = 3;
+}
+
+message protobuf.shared.awarddata.AwardScoring {
+    int32 amount = 1;
+    string eventGuid = 3;
+}
+
+message protobuf.shared.awarddata.AwardUIDefinition {
+    string image = 1;
+}
+
+message protobuf.shared.awarddata.AwardDefinition {
+    string awardCode = 1;
+    int32 deactivateOnGained = 2;
+    string awardGroup = 4;
+    string awardType = 5;
+    int32 maxRepetitions = 6;
+    repeated criteria = 8;
+    repeated dependencies = 9;
+    message ui = 11;
+    string nameSid = 12;
+    string descriptionSid = 13;
+    repeated scorings = 15;
+    string rarity = 16;
+    int32 minimumRequiredCriteria = 17;
+    int32 minimumRequiredDependencies = 18;
+    string activationGroupGuid = 19;
+    string activationConditionGuid = 20;
+    int32 resetOnAssigned = 21;
+    message achievementData = 22;
+    varint field23 = 23;
+    varint field41 = 41;
+}
+
+message protobuf.common.reporting.types.ChatLine {
+    int64 senderNucleusId = 1;
+    string senderDisplayName = 2;
+    string text = 3;
+    message timestamp = 4;
+}
+
+message protobuf.common.reporting.types.OffendingPlayer {
+    message fullPlayer = 1;
+    varint field21 = 21;
+}
+
+message protobuf.common.reporting.types.VoiceReport {
+    string sessionId = 1;
+    message timestamp = 2;
+}
+
+message protobuf.client.reporting.ReportPlayerRequest {
+    message offendingPlayer = 1;
+    int32 category = 2;
+    message requesterEmail = 3;
+    message subject = 4;
+    message serverId = 6;
+    repeated chatLines = 7;
+    message voiceReport = 8;
+    varint field29 = 29;
+}
+
+message protobuf.client.reporting.ReportPlayerResponse {
+    string petitionId = 1;
+}
+
+message protobuf.client.reporting.ReportingError {
+    int32 errorCode = 1;
+}
+
+message protobuf.client.reporting.ReportPlayerResponseV2 {
+    message success = 1;
+    message error = 2;
+    varint field19 = 19;
+    varint field22 = 22;
+}
+
+message protobuf.client.reporting.ReportServerRequest {
+    string serverId = 2;
+    int32 category = 3;
+    message requesterEmail = 4;
+    message subject = 5;
+}
+
+message protobuf.client.reporting.ReportServerResponseV2 {
+    message success = 1;
+    message error = 2;
+    varint field19 = 19;
+    varint field22 = 22;
+}
+
+message protobuf.client.search.SearchPlayerRequest {
+    string displayName = 1;
+    int32 numberOfPersonas = 3;
+    int32 pageNumber = 4;
+}
+
+message protobuf.client.search.types.SearchPersonaEntry {
+    int64 personaId = 1;
+    int32 namespace = 2;
+    string displayName = 3;
+}
+
+message protobuf.client.search.types.SearchPlayerResult {
+    int64 nucleusId = 1;
+    repeated entries = 2;
+    varint field24 = 24;
+}
+
+message protobuf.client.search.SearchPlayerResponse {
+    repeated players = 1;
+    varint field24 = 24;
+}
+
+message protobuf.client.search.UpdateCrossPlayStatusRequest {
+    int32 crossPlayStatus = 1;
+}
+
+message protobuf.client.store.types.OfferFilterMarketplace {
+    repeated only = 1;
+}
+
+message protobuf.client.store.types.OfferFilter {
+    message layout = 1;
+    message firstParty = 2;
+    message marketplace = 3;
+}
+
+message protobuf.client.store.types.GetOffersRequest {
+    repeated filters = 1;
+    varint field21 = 21;
+}
+
+message protobuf.client.store.types.CustomLayoutTile {
+    message offer = 1;
+    int32 tileSize = 2;
+}
+
+message protobuf.client.store.types.StoreRow {
+    int32 layout = 1;
+    repeated offers = 2;
+    repeated offerTiles = 3;
+    varint field21 = 21;
+    varint field23 = 23;
+}
+
+message protobuf.client.store.types.StoreCategory {
+    string title = 1;
+    repeated rows = 2;
+    varint field29 = 29;
+}
+
+message protobuf.client.store.types.StoreTab {
+    repeated categories = 1;
+    varint field27 = 27;
+}
+
+message protobuf.client.store.types.FutureStoreTab {
+    message storeTab = 1;
+    message startDate = 2;
+}
+
+message protobuf.client.store.types.StoreBanner {
+    string title = 1;
+    string art = 2;
+}
+
+message protobuf.client.store.types.StoreLayout {
+    message featured = 1;
+    repeated upcomingFeatured = 2;
+    message battlepassBanner = 3;
+    varint field22 = 22;
+}
+
+message protobuf.client.store.types.GlacierUpsell {
+    message glacierUpsellStartDate = 1;
+    message glacierPreOrderDate = 2;
+    message glacierPreReleaseDate = 3;
+    message glacierReleaseDate = 4;
+    message glacierUpsellEndDate = 5;
+    int32 glacierUpsellType = 6;
+}
+
+message protobuf.client.store.types.OfferArt {
+    message defaultArt = 1;
+    message portrait = 2;
+    message doublePortrait = 3;
+    message wide = 4;
+    message custom = 5;
+    message full = 6;
+}
+
+message protobuf.client.store.types.MarketplaceCurrencyPrice {
+    string currencyAlias = 1;
+    uint64 finalAmount = 2;
+    message originalAmount = 3;
+    message discount = 5;
+    message expiresAt = 6;
+}
+
+message protobuf.client.store.types.OfferPrice {
+    string priceAlias = 1;
+    repeated currencies = 2;
+    varint field29 = 29;
+}
+
+message protobuf.client.store.types.OfferTag {
+    string text = 1;
+    string colorHex = 2;
+}
+
+message protobuf.client.store.types.StoreOffer {
+    message identifier = 1;
+    string title = 2;
+    string description = 3;
+    int32 owned = 4;
+    message expiresAt = 5;
+    message art = 6;
+    repeated tags = 7;
+    message content = 8;
+    repeated prices = 9;
+    int32 offerCategory = 10;
+    int32 isBundle = 11;
+    message bundleDiscount = 12;
+    int32 isNew = 13;
+    message order = 14;
+    message startDate = 15;
+    message hasDynamicPricing = 16;
+    message trackingTag = 17;
+    message glacierUpsell = 18;
+    varint field26 = 26;
+    varint field27 = 27;
+}
+
+message protobuf.client.store.types.GetOffersResponse {
+    string economyId = 1;
+    message layout = 2;
+    repeated storeOffers = 3;
+    repeated progressionOffers = 4;
+    message validUntil = 5;
+    varint field25 = 25;
+    varint field59 = 59;
+}
+
+message protobuf.client.store.types.OfferPayment {
+    string priceAlias = 1;
+    repeated currencies = 2;
+    varint field23 = 23;
+}
+
+message protobuf.client.store.types.PurchaseOfferRequest {
+    string offerAlias = 1;
+    message payment = 2;
+    message economyId = 3;
+}
+
+message protobuf.client.store.types.PurchaseResult {
+    message event = 1;
+}
+
+message protobuf.client.store.types.PurchaseOfferResponse {
+    message result = 1;
+}
+
+message protobuf.client.trial.types.ConsumeTrialResponse {
+    message remaining = 1;
+    message nextConsumeInterval = 2;
+}
+
+message protobuf.client.trial.types.EvergreenTrial {
+    message end = 1;
+}
+
+message protobuf.client.trial.types.TimeLimitedTrial {
+    message remaining = 1;
+    message initialConsumeInterval = 2;
+}
+
+message protobuf.client.trial.types.GetTrialInfoResponse {
+    message none = 1;
+    message timeLimited = 2;
+    message evergreen = 3;
+}
+
+message protobuf.client.unifiedmessaging.GameStateValue {
+    repeated value = 1;
+}
+
+message protobuf.client.unifiedmessaging.FetchActionsRequest {
+    string key = 1;
+    message value = 2;
+}
+
+message protobuf.client.unifiedmessaging.RenderItem {
+    int32 renderType = 1;
+    string value = 2;
+    string name = 3;
+    message field4 = 4;
+}
+
+message protobuf.client.unifiedmessaging.TrackingInfo {
+    string trackingTag = 1;
+}
+
+message protobuf.client.unifiedmessaging.Action {
+    string actionId = 1;
+    int32 actionType = 2;
+    int32 priority = 3;
+    repeated items = 4;
+    message trackingInfo = 5;
+    message field6 = 6;
+    varint field34 = 34;
+}
+
+message protobuf.client.unifiedmessaging.DestinationAction {
+    int32 destination = 1;
+    repeated actions = 2;
+    varint field37 = 37;
+}
+
+message protobuf.client.unifiedmessaging.FetchActionsResponse {
+    repeated destinationActions = 1;
+    varint field24 = 24;
+}
+
+message protobuf.client.webstorage.SetBitsRequest {
+    varint field1 = 1;
+}
+
+message protobuf.common.stats.types.GetStatsRequest {
+    repeated categories = 1;
+    repeated players = 2;
+    repeated statIds = 3;
+    varint field21 = 21;
+}
+
+message protobuf.common.stats.types.GetStatsResponse {
+    string key = 1;
+    int32 value = 2;
+}
+
+message protobuf.common.authentication.types.ProtocolVersionOverride {
+    string original = 1;
+    string overridden = 2;
+    int32 reason = 3;
+}
+
+message protobuf.common.authentication.types.TimeTravel {
+    message offset = 1;
+}
+
+message protobuf.client.authentication.AuthenticationResponse {
+    string sessionId = 1;
+    message player = 3;
+    message timeTravel = 4;
+    message protocolVersionOverride = 5;
+}
+
+message protobuf.client.config.GetConfigRequest {
+    string configType = 1;
+    string protocolVersion = 2;
+}
+
+message protobuf.client.config.GetConfigRevisionRequest {
+    int32 configType = 1;
+    string revisionId = 2;
+}
+
+message protobuf.client.anti_cheat.InitiateSessionRequest {
+    string uuid = 1;
+}
+
+message protobuf.client.voip_moderation.GetConsentResponse {
+    message consent = 1;
+}
+
+message protobuf.client.voip_moderation.UpdateConsentRequest {
+    int32 acceptedTos = 1;
+    int32 microphoneEnabled = 2;
+    int32 voipEnabled = 3;
+}
+
+message protobuf.common.streamer.types.DelayedRPCRequest {
+    message delay = 1;
+}
+
+message protobuf.common.streamer.types.StreamClientRequest {
+    int64 requestId = 1;
+    message timestamp = 2;
+}
+
+message protobuf.common.streamer.types.StreamServerResponse {
+    int64 requestId = 1;
+    message timestamp = 2;
+    message status = 3;
+    varint field20 = 20;
+    varint field28 = 28;
+}
+
+message protobuf.common.mutatorstream.StreamedMod {
+    int32 isCompressed = 1;
+    int32 inflatedSize = 2;
+    string mod = 3;
+}
+
+message protobuf.common.mutatorstream.StreamedMutator {
+    uint64 hash = 1;
+    float floatValue = 2;
+    int32 intValue = 3;
+    string stringValue = 4;
+    int32 boolValue = 5;
+    message sparseBool = 6;
+    message sparseInt = 7;
+    message sparseFloat = 8;
+    varint field24 = 24;
+}
+
+message protobuf.common.mutatorstream.StreamedArena {
+    message mutators = 1;
+    repeated assetCategories = 2;
+    message mod = 3;
+    varint field25 = 25;
+}
+
+message protobuf.common.rank.types.CollectPendingRankRewardsResponse {
+    repeated offerAliases = 1;
+}
+
+message protobuf.common.communitygames.types.ModRulesDefinition {
+    int32 rulesVersion = 1;
+    string modBuilder = 2;
+}
+
+message protobuf.client.communitygames.ListAvailableTagsResponse {
+    repeated availableTags = 1;
+    varint field25 = 25;
+}
+
+message protobuf.common.inventory.types.PlayerCardLoadoutUpdate {
+    string itemId = 1;
+    message ticon = 2;
+}
+
+message protobuf.client.inventory.GetSubscriptionStatusResponse {
+    message subscription = 1;
+}
+
+message protobuf.common.quest.types.SpecificInstanceSelector {
+    repeated instanceIds = 1;
+}
+
+message protobuf.common.quest.types.GetPersonaTimezoneResponse {
+    message personaTimezone = 1;
+}
+
+message protobuf.common.quest.types.GetTrackedQuestResponse {
+    string questId = 1;
+}
+
+message protobuf.common.quest.types.SetPersonaTimezoneResponse {
+    int32 updated = 1;
+}
+
+message protobuf.common.stats.types.GetStatsByViewResponse {
+    message field1 = 1;
+}
+
+message protobuf.common.streamer.types.StreamClientResponse {
+    varint field1 = 1;
+}
+
+message protobuf.client.inventory.SubscriptionStatus {
+    int32 level = 1;
+}
+
+message protobuf.common.quest.types.PersonaTimezone {
+    string timezone = 1;
+    message updatedAt = 2;
+}

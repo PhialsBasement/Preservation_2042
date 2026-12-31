@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+data/players.json
+data/careers/
+data/bans.json
+artifacts/
+# made on first start, one pair per install
+data/server.crt
+data/server.key
+# licences carry a real GameToken
+*.dlf

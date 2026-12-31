@@ -1,0 +1,47 @@
+services:
+  services:
+    build: .
+    image: bf2042-services
+    container_name: bf2042-services
+    restart: unless-stopped
+
+    # The client reaches a dozen ports and the gateway pairs each
+    # player with their login by address, so host networking is
+    # the honest default: every port is there and the real client
+    # address arrives intact. The bridge block below is for a box
+    # where that is unwelcome.
+    network_mode: host
+
+    environment:
+      # the address players reach this machine on. required
+      BF2042_ADVERTISE_HOST: "${BF2042_ADVERTISE_HOST:?set this to your public address}"
+      # 443 unless something else on the box already has it, in
+      # which case put a proxy in front and name that port here
+      BF2042_HTTPS_PORT: "${BF2042_HTTPS_PORT:-443}"
+      BF2042_RCON_PORT: "${BF2042_RCON_PORT:-27270}"
+      BF2042_HOST_ADMIN_PORT: "${BF2042_HOST_ADMIN_PORT:-27280}"
+      # anything else run.py takes, for instance
+      # --server-list 203.0.113.9 --rcon-password secret
+      BF2042_EXTRA_ARGS: "${BF2042_EXTRA_ARGS:-}"
+
+    volumes:
+      # careers, players, bans and the certificate
+      - ./state:/state
+
+# Without host networking, publish these instead and delete the
+# network_mode line above. A player's address then arrives as the
+# docker gateway unless the proxy forwards it, so keep the
+# X-Forwarded-For header any proxy in front sets.
+#
+#    ports:
+#      - "443:443"      # the services the endpoint map names
+#      - "4430:4430"
+#      - "9000:9000"
+#      - "11000:11000"
+#      - "10040:10040"  # blaze
+#      - "10041:10041"  # the identity claim
+#      - "42127:42127"  # gateway
+#      - "42230:42230"  # gateway
+#      - "44325:44325"  # redirector
+#      - "25198:25198/udp"   # the announcer probe
+#      - "127.0.0.1:27270:27270"   # rcon, kept off the internet

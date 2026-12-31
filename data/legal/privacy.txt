@@ -1,0 +1,25 @@
+<b>PRIVACY POLICY</b>
+The short one. You're welcome.
+
+The jokes are jokes, but what it says we keep is true.
+
+<b>1. Do you watch me while I sleep?</b>
+No. We have work in the morning.
+
+<b>2. So what do you keep?</b>
+What the game needs to remember you: your name and account IDs, rank, stats, unlocks, loadouts, friends and blocked players. Also the name of everyone whose dog tags you took. That one is less of a privacy matter and more of a trophy cabinet.
+
+<b>3. Who can see it?</b>
+Whoever runs this server. It sits in a file on their computer. While you play, your IP address and the messages you send through the server also scroll past in a window on their screen, which they are almost certainly ignoring.
+
+<b>4. Do you sell my data?</b>
+To whom? "Player 1 died to a hovercraft again" has a very small market.
+
+<b>5. What about telemetry?</b>
+The game still sends it, bless it. We say thank you and put it straight in the bin, unread.
+
+<b>6. Cookies?</b>
+Yes please.
+
+<b>7. How do I get my data deleted?</b>
+Ask whoever runs the server. There is no form, no ticket number and no 30 day wait. Just a person, and possibly a sigh.

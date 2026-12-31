@@ -1,0 +1,15 @@
+# Conquest, 64 a side
+XpCapValue = 10000
+Spawnbalancing_AIToHumanRatio = 128
+Spawnbalancing_Enable = true
+SpawnBalancing_MaxHumanCount = 128
+DiceAI_AllowMixedSquads = true
+FactionID_PerTeam = 0, 1: 753847964, 2: -1345154873
+IsPlayerExperience = false
+AiSpawnType = 2
+MaxPlayerCount_PerTeam = 64
+SpawnBalancing_Warfare_MaxBackfillAICount = 128
+Conquest_Lobby_PlayersRequiredToStartTimer = 1
+Conquest_Lobby_MaxPlayers = 128
+Conquest_Lobby_FillingUpServer_WaitTime = 60
+Conquest_Lobby_PlayersRequiredToSpeedUpTimer = 84

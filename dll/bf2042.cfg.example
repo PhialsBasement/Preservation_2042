@@ -1,0 +1,92 @@
+# Self-hosting settings for the Battlefield 2042 client shim.
+#
+# Copy this next to dinput8.dll and bf2042_repl.dll in the game
+# folder, as bf2042.cfg, and edit. Every setting here can also be
+# an environment variable, and the environment wins where it is
+# set, so a Steam launch line using %command% keeps working. The
+# file exists for launchers that cannot set variables at all: the
+# EA App, the Epic launcher, a desktop shortcut.
+#
+# Lines starting with # or ; are ignored, as are blank ones.
+# Spaces around the = are fine. Key names ignore case.
+#
+# Start the services first, from the repository root:
+#     python3 -u run.py --host 0.0.0.0 --advertise https://127.0.0.1
+
+# ---- playing against a private server ----
+
+# load the debugger REPL on port 9999
+BF2042_REPL=1
+
+# enable the separate game integration modules in the same DLL.
+# set this to 0 for a debugger-only session with no automatic hooks
+BF2042_RUNTIME=1
+
+# send EA hostnames somewhere else. 1 means this machine.
+# give an address or a name to reach a server on another box,
+# for example BF2042_REDIRECT=192.168.50.225
+BF2042_REDIRECT=1
+
+# accept the server's own certificate, which is self signed
+BF2042_CERTBYPASS=1
+
+# ---- hosting a match ----
+
+# the player this launch logs in as. the name is announced to the
+# backend before the game reaches Blaze, so two clients on one
+# machine are two players, each with its own career. pick your
+# own: a name already playing on that backend is refused
+BF2042_USERNAME=ChangeMe
+
+# run a second copy of the game as a dedicated server, driven
+# through Blaze. the copy carries BF2042_SERVER_OF itself.
+# only for the PC the backend runs on: set it to 0 when joining
+# somebody else's, or matches may land on a server that never
+# hears which map to load
+BF2042_DEDICATED_BLAZE=1
+
+# this launch is the dedicated server and nothing else: it spawns
+# no copy and takes the copy's ports, for a machine that hosts
+# without anybody playing on it
+# BF2042_SERVER_ONLY=1
+
+# run the server without a screen
+# BF2042_HEADLESS=1
+
+# start the server without building a game client at all. needs
+# BF2042_HEADLESS=1, and only touches a server launch. played
+# with 120 bots. remove it to get the old path
+# BF2042_NATIVE_SERVER=1
+
+# how many CPU threads the server gets, as whole cores with both
+# threads of each. the player's game takes the rest. 120 bots
+# held 45 ticks a second on 8 and 34 to 39 on 4
+# BF2042_JOBTHREADS=8
+
+# the persona the server copy logs in as
+BF2042_SERVER_NAME=kin-server-blaze
+
+# the UDP port the server copy binds for the game link
+BF2042_GAME_PORT=25201
+
+# the DLL sets this on the server child automatically.
+# only set it here when launching additional instances manually
+#BF2042_MULTI=1
+
+# the REPL port, so two instances on one machine can differ
+#BF2042_REPL_PORT=9999
+
+# ---- game-packet capture disabled for normal play ----
+
+# these control incoming/outgoing game-link capture, not TLS.
+# both default to on when omitted, so disable them explicitly
+BF2042_RECVCAP=0
+BF2042_GAMECAP=0
+
+# raw UDP capture is opt-in
+#BF2042_UDPCAP=0
+
+# the runtime still captures TLS plaintext to a timestamped file.
+# the server child uses server.bin, overwritten on each launch.
+# a fixed name here also overwrites that file on each launch
+#BF2042_CAPFILE=run.bin

@@ -1,0 +1,38 @@
+{
+ "IdentityParams": {
+  "display": "console2/welcome",
+  "redirect_uri": "http://127.0.0.1/success"
+ },
+ "release": {
+  "bifrostGameTitle": "kingston",
+  "clientBBPrefixUrl": "https://eaassets-a.akamaihd.net/battlelog/battlebinary",
+  "clientGrpcTenancy": "prod_default-prod_default-kingston-common",
+  "clientGrpcUrl": "https://kingston-prod-cgw.ops.dice.se/",
+  "clientMicaBaseUrl": "https://portal.battlefield.com/",
+  "eadpFriendsEndpoint": "",
+  "eadpRtmClientIdPc": "KINGSTON_DAY0_PC_CLIENT",
+  "eadpRtmClientIdPs4": "KINGSTON_DAY0_PS4_CLIENT",
+  "eadpRtmClientIdPs5": "KINGSTON_DAY0_PS5_CLIENT",
+  "eadpRtmClientIdXbsx": "KINGSTON_DAY0_XBSX_CLIENT",
+  "eadpRtmClientIdXone": "KINGSTON_DAY0_XONE_CLIENT",
+  "eadpRtmClientSecretPc": "private-server",
+  "eadpRtmClientSecretPs4": "private-server",
+  "eadpRtmClientSecretPs5": "private-server",
+  "eadpRtmClientSecretXbsx": "private-server",
+  "eadpRtmClientSecretXone": "private-server",
+  "eadpRtmProductId": "ea_dice_kingston_hd_v1",
+  "eadpRtmServerAddress": "rtm.tnt-ea.com",
+  "eadpSocialPrivacyEndpoint": "",
+  "gatewayAuthServerName": "kingston-dedicated",
+  "gatewayClientId": "KINGSTON_GWSESSN_BK_OL_SERVER",
+  "gatewayConnectionCount": "20",
+  "gatewayStatsCategory": "kingston_mp",
+  "gatewayUnaryRequestTimeoutSeconds": "90",
+  "reportMPStatsRetryCount": "3",
+  "serverGrpcMtlsUrl": "https://kingston-prod-gsgw-mtls.ops.dice.se/",
+  "serverGrpcTenancy": "prod_default-prod_default-kingston-common",
+  "serverGrpcUrl": "https://kingston-prod-gsgw-mtls.ops.dice.se/",
+  "shieldUrl": "https://shield.ac.ea.com/",
+  "titleNucleusRedirectUrl": "http://127.0.0.1/success"
+ }
+}

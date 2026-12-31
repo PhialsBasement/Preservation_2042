@@ -1,0 +1,17 @@
+# Portal's 2042 Team Deathmatch, 16 a side, from EA's playlist.
+# EA waited for 4 players to start, here 1 is enough.
+XpCapValue = 10000
+IsFeaturedExperience = true
+IsPlayerExperience = false
+FactionID_PerTeam = 0, 1: -1345154873, 2: 753847964
+MaxPlayerCount_PerTeam = 16
+SoldierRespawnDelayMultiplier_PerTeam = 0.1
+AiSpawnType = 2
+Spawnbalancing_Enable = true
+Spawnbalancing_AIToHumanRatio = 16
+SpawnBalancing_MaxHumanCount = 32
+SpawnBalancing_Mica_MaxBackfillAICount = 16
+SpawnBalancing_Warfare_MaxBackfillAICount = 16
+ModBuilder_Lobby_PlayersRequiredToStartTimer = 1
+Modbuilder_Lobby_MaxPlayers = 32
+DiceAI_AllowMixedSquads = true

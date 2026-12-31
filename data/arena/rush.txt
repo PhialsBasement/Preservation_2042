@@ -1,0 +1,12 @@
+# Rush, 32 a side
+XpCapValue = 10000
+Spawnbalancing_AIToHumanRatio = 64
+Spawnbalancing_Enable = true
+SpawnBalancing_MaxHumanCount = 64
+FactionID_PerTeam = 0, 1: 753847964, 2: -1345154873
+IsPlayerExperience = false
+MaxPlayerCount_PerTeam = 32
+SpawnBalancing_Warfare_MaxBackfillAICount = 64
+Rush_Lobby_PlayersRequiredToStartTimer = 1
+Rush_Lobby_MaxPlayers = 64
+DiceAI_AllowMixedSquads = true
