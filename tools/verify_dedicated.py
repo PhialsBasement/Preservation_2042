@@ -163,10 +163,17 @@ def main():
         # sends strings, so the generic wraps a string
         return GenericValue(1, TdfType.STRING, text)
 
+    from server.blaze.gamemanager import UNLOADABLE_BUNDLE
+    from server.blaze.matchmaking import load_mix
+    from tools.selfhost import resolve_level
+    picked = [entry["map"] for entry in load_mix(content, mix_id).rotation
+              if not resolve_level(entry["map"]).startswith(
+                  UNLOADABLE_BUNDLE)][-1]
     reply, pushed = send(player, GM, 0x10,
                          "Blaze::GameManager::StartMatchmakingScenarioRequest",
                          {"SCNM": "matchmaking",
                           "SCNA": {"DESIRED_MIXES": generic(mix_id),
+                                   "DESIRED_LEVELS": generic(picked),
                                    "MM_CONTEXT": generic("menu")}})
     player_pushes = check(player, pushed, "player")
     server_pushes = check(server, server.drain(), "server")
@@ -185,6 +192,8 @@ def main():
         expect("level" in attrs and "mode" in attrs,
                f"reset attributes carry level and mode "
                f"({attrs.get('level')}/{attrs.get('mode')})")
+        expect(attrs.get("level") == picked,
+               f"the server loads the map the player picked ({picked})")
         dstr = _attribute_map(data.get("DSTR")) if data else {}
         expect("levelPath" in dstr and "layerInclusion" in dstr,
                f"reset server attributes carry the load recipe "

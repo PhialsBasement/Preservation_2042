@@ -10,7 +10,12 @@ The attribute notifications EA sends while a match comes up are
 reproduced from the same record, which is why `currentMapIndex`
 agrees with the level name.
 """
+import re
+
 from ..content.codec import decode
+
+LEVELS = "DESIRED_LEVELS"
+LAYERS = "DESIRED_LEVELLOCATION"
 
 FACTION_SETTING = "FactionID_PerTeam"
 SIGN_BIT = 1 << 63
@@ -81,6 +86,33 @@ class Mix:
                 found.append(_as_signed(_first(pair, "f2") or 0))
             return found
         return []
+
+
+def _names(value) -> list:
+    """The names in a search attribute, without folders or case."""
+    parts = value if isinstance(value, list) else re.split(r"[,;]",
+                                                           str(value or ""))
+    names = (str(part).strip().rpartition("/")[2].lower() for part in parts)
+    return [name for name in names if name]
+
+
+def asked_maps(wanted: dict) -> list:
+    """The maps a player picked in the menu; none means any will do."""
+    return _names(wanted.get(LEVELS))
+
+
+def asked_index(mix, wanted: dict):
+    """Where the picked map sits in the mix's rotation, or None.
+
+    A map can be there several times with different layers, so one that
+    also has the picked layer goes first.
+    """
+    maps, layers = asked_maps(wanted), _names(wanted.get(LAYERS))
+    found = [index for index, entry in enumerate(mix.rotation)
+             if entry["map"].lower() in maps]
+    exact = [index for index in found
+             if mix.rotation[index]["variant"].lower() in layers]
+    return next(iter(exact or found), None)
 
 
 def load_mix(content, mix_id: str):

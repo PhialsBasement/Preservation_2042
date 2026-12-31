@@ -490,6 +490,43 @@ def playable_index(world, mix) -> int:
     return 0
 
 
+def chosen_index(world, mix, wanted: dict) -> int:
+    """The map the player picked, or else the rotation's next one."""
+    from .matchmaking import asked_index, asked_maps
+    asked = [] if _glacier() else asked_maps(wanted)
+    if not asked:
+        return playable_index(world, mix)
+    from tools.selfhost import resolve_level
+    index = asked_index(mix, wanted)
+    if index is None:
+        print(f"  asked for {', '.join(asked)}, which {mix.name} does not "
+              f"have: taking the next map")
+        return playable_index(world, mix)
+    level = mix.rotation[index]["map"]
+    if resolve_level(level).startswith(UNLOADABLE_BUNDLE):
+        print(f"  asked for {level}, but {UNLOADABLE_BUNDLE} maps bail at "
+              f"load: taking the next map")
+        return playable_index(world, mix)
+    print(f"  asked for {level}")
+    return index
+
+
+def live_match(world, mix, wanted: dict):
+    """A running game this search can join, with its server, or None.
+
+    A player who picked another map gets a free server when there is
+    one. With none free, joining the match that is up beats no match.
+    """
+    from .matchmaking import asked_index, asked_maps
+    live = world.game_for_mix(mix.mix_id)
+    if live is None or _glacier() or not asked_maps(wanted):
+        return live
+    index = asked_index(mix, wanted)
+    if index is None or live[0].level == mix.rotation[index]["map"]:
+        return live
+    return None if world.parked_dedicated() is not None else live
+
+
 def dedicated_host(world, game: Game):
     """The server session hosting a dedicated game, if any."""
     if world is None or not game.dedicated:
@@ -1215,6 +1252,9 @@ def start_matchmaking_scenario(session, request):
         mix = load_coupe(session.content, wanted.get("DESIRED_COUPES", ""))
     else:
         mix = load_mix(session.content, wanted.get("DESIRED_MIXES", ""))
+    asked = {name: value for name, value in wanted.items()
+             if name.startswith(("DESIRED_", "UNDESIRED_"))}
+    print(f"  search {scenario!r} asks for {asked}")
     match_session = session.user_session_id + 39_020_654_508_999
 
     values = {
@@ -1247,12 +1287,12 @@ def start_matchmaking_scenario(session, request):
     # searches arrive on their own threads, so the choice between
     # joining a game and resetting a server is made once at a time
     with session.world.lock:
-        index = playable_index(session.world, mix)
+        index = chosen_index(session.world, mix, wanted)
 
         # a game already up for this mix takes the player, so a
         # second search joins the first one's match rather than
         # asking for a server that is already busy
-        live = session.world.game_for_mix(mix.mix_id)
+        live = live_match(session.world, mix, wanted)
         if live is not None:
             game, host_session = live
             if join_live(session, host_session, game, mix, party_id,
