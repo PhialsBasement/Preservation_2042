@@ -34,6 +34,10 @@ from ..protobuf.codec import Field, Message, WireType
 
 MUTATORS = DATA / "mutators.txt"
 ARENAS = DATA / "arena"
+# Arenas the panel brings along, and the folder it saves edits in,
+# which is kept with the careers so an update leaves it alone
+EXTRA = Path(__file__).resolve().parent.parent / "panel" / "arena"
+EDITED = None
 # the DLL reads no more than this
 MAX_BYTES = 4096
 # every per team value EA sent was sized 3
@@ -268,8 +272,18 @@ def load(path) -> bytes:
 
 def named(name: str) -> bytes:
     """An Arena out of data/arena by name, or nothing."""
-    path = ARENAS / f"{name}.txt"
-    return load(path) if path.is_file() else b""
+    path = find(name)
+    return load(path) if path else b""
+
+
+def find(name: str):
+    """The file an Arena is read from, or None. One edited in the
+    panel goes before the one it was made from."""
+    for folder in filter(None, (EDITED, ARENAS, EXTRA)):
+        path = folder / f"{name}.txt"
+        if path.is_file():
+            return path
+    return None
 
 
 def team_size(raw: bytes, mode: str = "") -> int:

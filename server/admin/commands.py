@@ -522,14 +522,24 @@ def _level(world, args, actor):
 @command("restart", "restart [server]", "that server loads its level again")
 def _restart(world, args, actor):
     print(f"  rcon: {actor} restarted a level")
-    return on_server(world, args, "restart")
+    return _new_round(world, args)
 
 
 @command("nextround", "nextround [server]",
          "the round restarts on the same level, as restartRound does")
 def _nextround(world, args, actor):
     print(f"  rcon: {actor} started the next round")
-    return on_server(world, args, "restart")
+    return _new_round(world, args)
+
+
+def _new_round(world, args) -> str:
+    """Load the level again, which is another match for the history."""
+    said = on_server(world, args, "restart")
+    game = pick_server(world, args)[0]
+    if game is not None and "posted" in said and \
+            game.game_id in world.matches.live:
+        world.matches.started(game, getattr(world, "rules_in_use", None))
+    return said
 
 
 @command("nextlevel", "nextlevel [server]",
@@ -698,5 +708,6 @@ def _follow_level(world, game, level: str, mode: str):
         game.mode = mode
         update["mode"] = mode
     game.attributes.update(update)
+    world.matches.seen(game)
     for other in sessions_of(world, game):
         notify_attributes(other, game, update)

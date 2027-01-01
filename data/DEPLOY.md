@@ -33,6 +33,11 @@ Keep 27270 (RCON) off the internet. Reach it through an SSH
 tunnel, or set a password with
 `BF2042_EXTRA_ARGS="--rcon-password secret"`.
 
+The same goes for 8042, the web panel. It answers on the box
+itself until `BF2042_PANEL_PASSWORD` is set in `.env`. The
+password crosses plain HTTP, so on a public box use the tunnel
+anyway.
+
 ## Sharing 443 with a web server already on the box
 
 Move the services off 443 and let the existing nginx hand the

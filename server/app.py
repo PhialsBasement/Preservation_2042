@@ -37,6 +37,7 @@ from .http1 import ServiceConfig, build_router
 from .http2 import Http2Connection, PREFACE
 from .model import (Account, CareerStore, Persona, PlayerDirectory,
                     Session, World)
+from .model.matches import MatchLog
 from .tdf import Schema
 
 HTTPS_PORT = 443
@@ -131,6 +132,9 @@ class ServerConfig:
     bans_path: Path = None
     rcon_port: int = 0
     rcon_password: str = ""
+    # the web panel. no port leaves it off
+    panel_port: int = 0
+    panel_password: str = ""
     quiet: bool = False
 
 
@@ -245,6 +249,7 @@ class GameServices:
                 print("careers: not kept, the recorded career is a control")
             return
         self.world.careers = CareerStore(folder)
+        self.world.matches = MatchLog(Path(folder).parent / "matches.json")
         if not self.config.quiet:
             print(f"careers kept in {self.world.careers.path}")
 
@@ -289,6 +294,7 @@ class GameServices:
             time.sleep(SAVE_SECONDS)
             try:
                 self.save_careers()
+                self.world.matches.save()
             except RuntimeError as error:
                 print(f"  career changed while saving, retrying "
                       f"in {SAVE_SECONDS}s: {error}")
@@ -339,6 +345,7 @@ class GameServices:
                       f"{self.title.qos_port} for "
                       f"{len(self.world.ping_sites)} ping site(s)")
         self._start_rcon()
+        self._start_panel()
         SideKeeper(self.world).start()
         if self.world.careers is not None:
             keeper = threading.Thread(target=self._autosave, daemon=True)
@@ -357,6 +364,28 @@ class GameServices:
                  else "loopback only, no password set")
         print(f"rcon: :{self.config.rcon_port}, {guard}")
 
+    def _start_panel(self):
+        """Serve the web panel, when a port was asked for."""
+        if not self.config.panel_port:
+            return
+        from .panel import PanelService
+        kept = self.config.careers_path or self.config.players_path
+        self.panel = PanelService(
+            self.world, self.config.panel_password,
+            Path(kept).parent if kept else None)
+        try:
+            self.panel.start(self.config.host, self.config.panel_port)
+        except OSError as error:
+            # the game matters more than the page about it
+            print(f"panel: not started on :{self.config.panel_port}, "
+                  f"{error}")
+            return
+        if self.config.panel_password:
+            where, guard = self.config.service.blaze_host, "password required"
+        else:
+            where, guard = "localhost", "loopback only, no password set"
+        print(f"panel: http://{where}:{self.config.panel_port}, {guard}")
+
     def serve_forever(self):
         self.start()
         try:
@@ -370,6 +399,7 @@ class GameServices:
             for kind in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(kind, signal.SIG_IGN)
             self.save_careers()
+            self.world.matches.save()
 
     def listen(self, port: int, handler, tls=True):
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1033,7 +1063,9 @@ class GameServices:
             found = arena.named(name.lower()) if plain else b""
             if found:
                 from .blaze.gamemanager import changed_arena
-                changed, _ = changed_arena(self.world, found.hex(), name)
+                changed, _ = changed_arena(
+                    self.world, found.hex(), name,
+                    getattr(self.world, "next_level", ""))
                 found = bytes.fromhex(changed)
             else:
                 self.world.rules_in_use = None

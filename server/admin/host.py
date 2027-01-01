@@ -24,14 +24,29 @@ class HostAdmin:
 
     def send(self, command: str) -> str:
         """Run one command, returning what that server said."""
+        return self.send_all([command])[0]
+
+    def send_all(self, commands) -> list:
+        """Several commands over one connection, an answer to each.
+
+        A server that stops answering leaves the rest empty, so a
+        busy port costs one wait rather than one for every command.
+        """
+        self.cut = False
         with socket.create_connection((self.host, self.port),
                                       timeout=self.timeout) as link:
             self._read(link)
             if self.password:
                 link.sendall(self.password.encode("utf-8") + b"\n")
                 self._read(link)
-            link.sendall(command.encode("utf-8") + b"\n")
-            return self._read(link)
+            said = []
+            for command in commands:
+                if self.cut and len(commands) > 1:
+                    said.append("")
+                    continue
+                link.sendall(command.encode("utf-8") + b"\n")
+                said.append(self._read(link))
+            return said
 
     def _read(self, link) -> str:
         link.settimeout(self.timeout)
@@ -40,6 +55,7 @@ class HostAdmin:
             try:
                 data = link.recv(65536)
             except socket.timeout:
+                self.cut = True
                 break
             if not data:
                 break
