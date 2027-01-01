@@ -44,6 +44,7 @@ from .gamemanager import (
 from .gamebrowser import browser_player
 from ..model.game import (Game, GameHost, GameState, GameType,
                           NetworkTopology, PlayerState)
+from ..model.matches import follow
 
 GM = "Blaze::GameManager::"
 
@@ -326,6 +327,7 @@ def advance_game_state(session, request):
         return None
     print(f"  advanceGameState {game.game_id} -> {state.name}")
     _set_state(session, game, state)
+    follow(session.world.matches, game, state, session.world.rules_in_use)
     if state == GameState.PRE_GAME and game.dedicated:
         seat_pending(session, game)
     return None

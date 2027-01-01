@@ -95,6 +95,8 @@ class ProgressionService:
             if state is None or amount <= 0:
                 return None
             self._credit(state, amount)
+            if self.world:
+                self.world.matches.earned(persona_id, amount)
             return state
 
     def _credit(self, state, amount: int):
@@ -128,6 +130,8 @@ class ProgressionService:
             if state is None:
                 return None
             self._fold_stats(state, category, stats)
+            if self.world:
+                self.world.matches.reported(persona_id, stats)
             return state
 
     def _fold_stats(self, state, category: str, stats):

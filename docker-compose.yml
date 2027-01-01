@@ -20,6 +20,10 @@ services:
       BF2042_HTTPS_PORT: "${BF2042_HTTPS_PORT:-443}"
       BF2042_RCON_PORT: "${BF2042_RCON_PORT:-27270}"
       BF2042_HOST_ADMIN_PORT: "${BF2042_HOST_ADMIN_PORT:-27280}"
+      # the web panel, 0 turns it off. with no password it answers
+      # on this machine only
+      BF2042_PANEL_PORT: "${BF2042_PANEL_PORT:-8042}"
+      BF2042_PANEL_PASSWORD: "${BF2042_PANEL_PASSWORD:-}"
       # anything else run.py takes, for instance
       # --server-list 203.0.113.9 --rcon-password secret
       BF2042_EXTRA_ARGS: "${BF2042_EXTRA_ARGS:-}"
@@ -45,3 +49,4 @@ services:
 #      - "44325:44325"  # redirector
 #      - "25198:25198/udp"   # the announcer probe
 #      - "127.0.0.1:27270:27270"   # rcon, kept off the internet
+#      - "127.0.0.1:8042:8042"     # the web panel, needs a password here

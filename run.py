@@ -2,6 +2,7 @@
 """Start the Battlefield 2042 game services."""
 import argparse
 import builtins
+import os
 import time
 from pathlib import Path
 
@@ -113,6 +114,15 @@ def main():
     parser.add_argument("--rcon-password", default="",
                         help="secret the admin port asks for. with "
                              "none only loopback is served")
+    parser.add_argument("--panel-port", type=int,
+                        default=int(os.environ.get("BF2042_PANEL_PORT")
+                                    or 8042),
+                        help="the web panel, for a browser on a PC or a "
+                             "phone. 0 turns it off")
+    parser.add_argument("--panel-password",
+                        default=os.environ.get("BF2042_PANEL_PASSWORD", ""),
+                        help="secret the panel asks for. with none "
+                             "only loopback is served")
     parser.add_argument("--host-admin-port", type=int, default=27280,
                         help="the admin port the dedicated server "
                              "listens on, which kicks act through")
@@ -169,6 +179,8 @@ def main():
         bans_path=args.bans,
         rcon_port=args.rcon_port,
         rcon_password=args.rcon_password,
+        panel_port=args.panel_port,
+        panel_password=args.panel_password,
     )
     services = GameServices(config)
     services.world.host_admin_port = args.host_admin_port

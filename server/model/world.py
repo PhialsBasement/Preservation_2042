@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 from ..paths import default_game_dir
+from .matches import MatchLog
 
 DEFAULT_PROBE_PORT = 4001
 DEFAULT_PACKET_SIZE = 512
@@ -113,6 +114,8 @@ class World:
     user_settings: dict = field(default_factory=dict)
     # finished game reports, newest last
     game_reports: list = field(default_factory=list)
+    # every match played here, and what each player did in it
+    matches: object = field(default_factory=MatchLog)
     # where Blaze itself listens, handed out by the redirector
     blaze_host: str = "127.0.0.1"
     blaze_port: int = 10040
@@ -143,8 +146,15 @@ class World:
     versus: object = None
     # the team an admin picked for a player, 1 or 2, by blaze id
     sides: dict = field(default_factory=dict)
-    # what the running match was started with
+    # presets switched on in the panel, by name
+    presets: tuple = ()
+    # what of those two the running match was started with
     rules_in_use: object = None
+    # the map and mode an admin picked for the next match, whatever
+    # playlist somebody queues for. used once
+    next_match: tuple = ()
+    # the map an admin is about to load, for rules that go by map
+    next_level: str = ""
     # dedicated server games by id, each with the session hosting it
     dedicated_servers: dict = field(default_factory=dict)
     next_server_index: int = 0
@@ -205,7 +215,8 @@ class World:
             game = self.games.get(game_id)
             if game is None or host not in self.sessions:
                 continue
-            if not mix_id or game.attributes.get("mixId") != mix_id:
+            if not mix_id or mix_id not in (game.attributes.get("mixId"),
+                                            game.queued_mix):
                 continue
             if game.state in open_states:
                 return game, host

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17272e">
+<title>BF2042 server panel</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="defs">
+  <symbol id="unit" viewBox="0 0 10 14"><circle cx="5" cy="3" r="2.6"/><path d="M0 14V9.5A3 3 0 0 1 3 6.5h4a3 3 0 0 1 3 3V14z"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+  <symbol id="i-bots" viewBox="0 0 24 24"><path d="M12 3v18M4 8h5M4 12h5M4 16h5M15 8h5M15 12h5M15 16h5"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-console" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 18h8"/></symbol>
+</svg>
+
+<a class="skip" href="#work">Skip to the controls</a>
+
+<header id="match" aria-label="Current match">
+  <div class="sky" id="sky"></div>
+  <div class="match-in">
+    <div class="match-top">
+      <div>
+        <h1 id="place">Connecting</h1>
+        <p id="phase" role="status"></p>
+      </div>
+      <div id="speed" hidden>
+        <svg id="speed-line" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p id="speed-text"></p>
+      </div>
+    </div>
+    <dl id="facts" hidden></dl>
+    <p id="scoreless" hidden>Tickets show up here once the round is under way.</p>
+    <div id="front" hidden>
+      <section class="side one" id="side-1"></section>
+      <section class="side two" id="side-2"></section>
+    </div>
+    <div id="match-acts" class="row"></div>
+    <label id="pick-server" hidden><span>Server</span> <select id="server"></select></label>
+  </div>
+</header>
+
+<p id="nofolder" role="alert" hidden>The backend cannot see the game folder, so nobody gets into a match. Name it with --game-dir or BF2042_GAME_DIR, and in Docker mount it as well.</p>
+
+<div id="pending" hidden>
+  <p>This match still runs on the old rules.</p>
+  <button type="button" id="apply">Reload the map with the new ones</button>
+</div>
+
+<div id="body">
+  <nav aria-label="Sections" id="nav"></nav>
+  <main id="work" tabindex="-1"></main>
+</div>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="ask"><form method="dialog">
+  <h2 id="ask-title"></h2>
+  <p id="ask-text"></p>
+  <div id="ask-acts"></div>
+</form></dialog>
+
+<dialog id="login"><form id="login-form">
+  <h2>Panel password</h2>
+  <p id="login-why">It is set in BF2042_PANEL_PASSWORD.</p>
+  <label><span>Password</span> <input id="login-word" type="password" autocomplete="current-password" required></label>
+  <button class="go">Sign in</button>
+</form></dialog>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

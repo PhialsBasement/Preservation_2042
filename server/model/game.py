@@ -182,6 +182,9 @@ class Game:
     # players waiting for the server to finish loading after a
     # reset, as (session, party id, matchmaking session id)
     pending_seats: list = field(default_factory=list)
+    # the playlist its first player queued for. an admin's pick can
+    # move the match to another one, and friends still have to find it
+    queued_mix: str = ""
     # when the reset was sent, so a server that never loads can be
     # told apart from one that is merely slow
     reset_at: float = 0.0
