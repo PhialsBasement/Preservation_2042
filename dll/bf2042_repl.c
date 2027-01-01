@@ -25,6 +25,7 @@
 #include "runtime/native_server.inc"
 #include "runtime/arena.inc"
 #include "runtime/blaze.inc"
+#include "runtime/exit_reason.inc"
 #include "runtime/process.inc"
 #include "runtime/instrumentation.inc"
 #include "runtime/online.inc"

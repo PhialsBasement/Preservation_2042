@@ -233,6 +233,7 @@ static int DsSpawnServer(void) {
     DWORD pid = SpawnWith(env, "server copy");
     if (pid) {
         g_dsChildPid = pid;
+        ExitWatch(pid);
         DsSplitAffinity(pid);
     }
     return pid ? 1 : 0;

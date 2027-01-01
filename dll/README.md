@@ -193,6 +193,8 @@ mode is refused and the match is left as it is.
 ```sh
 python3 dll/tests/verify_native_server.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_cores.py
+python3 dll/tests/verify_exit_reason.py
+python3 dll/tests/verify_thread_slots.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_arena.py
 ```
 

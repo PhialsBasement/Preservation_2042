@@ -99,6 +99,7 @@ static void DsArmDiagnostics(int child) {
         }
         ArmRegHook((uint64_t)at, s[i].stolen, 10 + i);
     }
+    if (child) QuitSitesArm();
 }
 
 /* player: the server sends the match's Arena as the join

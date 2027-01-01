@@ -18,6 +18,8 @@ typedef struct {
 
 static HwBp g_hwbp[HWBP_MAX];
 static SRWLOCK g_hwLock = SRWLOCK_INIT;
+/* set once any watch was ever put on a thread */
+static volatile LONG g_hwUsed;
 
 static int HwLenBits(int len) {
     if (len == 1) return 0;
@@ -61,6 +63,7 @@ static int HwSeen(DWORD tid) {
 }
 
 static int HwApplyAll(void) {
+    InterlockedExchange(&g_hwUsed, 1);
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (snap == INVALID_HANDLE_VALUE) return 0;
     THREADENTRY32 te;
@@ -130,7 +133,9 @@ static LONG HwOnSingleStep(EXCEPTION_POINTERS *ep) {
             }
         }
     }
-    if (!any) return EXCEPTION_CONTINUE_SEARCH;
+    /* a thread can still hit a watch that was just taken off.
+       it is ours, and the game would die of it */
+    if (!any && !(g_hwUsed && (dr6 & 0xF))) return EXCEPTION_CONTINUE_SEARCH;
     c->Dr6 = 0;
     c->EFlags |= 0x10000;
     return EXCEPTION_CONTINUE_EXECUTION;
@@ -324,7 +329,7 @@ static LONG CALLBACK DebugFaultHandler(EXCEPTION_POINTERS *ep) {
         code != EXCEPTION_ILLEGAL_INSTRUCTION &&
         code != EXCEPTION_INT_DIVIDE_BY_ZERO &&
         code != EXCEPTION_STACK_OVERFLOW &&
-        code != 0xE06D7363 && code != 0xC0000409)
+        code != 0xC0000374 && code != 0xE06D7363 && code != 0xC0000409)
         return EXCEPTION_CONTINUE_SEARCH;
     if (InterlockedIncrement(&g_debugFaults) > 4)
         return EXCEPTION_CONTINUE_SEARCH;
