@@ -23,6 +23,7 @@ from . import fire2
 from . import rtm
 from . import title as titles
 from . import tokens
+from .admin.sides import SideKeeper
 from .blaze import registry as _registry  # noqa: F401  (registers handlers)
 from .blaze import commands
 from .blaze.session import BlazeSession, dispatcher
@@ -338,6 +339,7 @@ class GameServices:
                       f"{self.title.qos_port} for "
                       f"{len(self.world.ping_sites)} ping site(s)")
         self._start_rcon()
+        SideKeeper(self.world).start()
         if self.world.careers is not None:
             keeper = threading.Thread(target=self._autosave, daemon=True)
             keeper.start()
@@ -1029,6 +1031,12 @@ class GameServices:
         plain = name.isascii() and name.replace("_", "").isalnum()
         try:
             found = arena.named(name.lower()) if plain else b""
+            if found:
+                from .blaze.gamemanager import changed_arena
+                changed, _ = changed_arena(self.world, found.hex(), name)
+                found = bytes.fromhex(changed)
+            else:
+                self.world.rules_in_use = None
         except arena.ArenaError as error:
             print(f"  ARENA NOT USED: {error}", flush=True)
             return b"broken\n"

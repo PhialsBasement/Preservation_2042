@@ -119,7 +119,7 @@ static void CmdProxyKick(Resp *r) {
         RAppend(r, "the match's Arena fills the bots, none forced\n");
         return;
     }
-    int want = BotFillCount();
+    int want = BotFillCount(0);
     uint64_t obj = AiSpawnSettings();
     if (!obj || !CanRead((void *)obj, 0x40)) {
         RAppend(r, "no DiceAISpawnSettings, bots not armed\n");
@@ -177,7 +177,9 @@ static void CmdProxyStat(Resp *r, const char *line) {
 
 /* per side caps are a property of the mode, not of the roster.
    asking Breakthrough for 64 a side crashed the game, since it
-   allows 30. the table below is what each mode actually takes */
+   allows 30. the table below is what each mode actually takes on
+   its own. a match's Arena can make the teams larger, and the
+   backend, which knows the Arena, then names the cap itself */
 #define BOT_FALLBACK_PER_TEAM 16
 #define BOT_HUMAN_SLOTS       6
 
@@ -235,10 +237,10 @@ static int ModeCapPerTeam(void) {
     return BOT_FALLBACK_PER_TEAM;
 }
 
-/* how many per team fills this server: the mode's own cap, held
-   under whatever the player manager has room for */
-static int BotFillCount(void) {
-    int per = ModeCapPerTeam();
+/* how many per team fills this server: the cap it is given, or the
+   mode's own, held under whatever the player manager has room for */
+static int BotFillCount(int most) {
+    int per = most > 0 && most <= 64 ? most : ModeCapPerTeam();
     uint64_t pm = ServerPlayerMgr();
     if (pm && CanRead((void *)pm, 0x20)) {
         int max = *(int32_t *)(pm + PM_MAXPLAYERS);
@@ -293,7 +295,7 @@ static void BotsRelease(void) {
     PLog("bots: forced count released, the Arena decides");
 }
 
-/* bots [n|off]: set the per team bot target and hold it */
+/* bots [n|fill [most]|off]: set the per team bot target and hold it */
 static void CmdBots(Resp *r, const char *line) {
     char arg[16] = {0};
     sscanf(line, "%*s %15s", arg);
@@ -307,7 +309,7 @@ static void CmdBots(Resp *r, const char *line) {
     if (!arg[0]) {
         RAppend(r, "settings %p team1=%d team2=%d hold=%d restores=%d "
                 "disabled=%d fill=%d\n", (void *)obj, *t1, *t2,
-                g_botWant, g_botRestores, g_botsOff, BotFillCount());
+                g_botWant, g_botRestores, g_botsOff, BotFillCount(0));
         return;
     }
     if (strcmp(arg, "off") == 0) {
@@ -316,7 +318,9 @@ static void CmdBots(Resp *r, const char *line) {
         return;
     }
     if (strcmp(arg, "fill") == 0) {
-        int want = BotFillCount();
+        int most = 0;
+        sscanf(line, "%*s %*s %d", &most);
+        int want = BotFillCount(most);
         g_botWant = want;
         *t1 = want;
         *t2 = want;
