@@ -30,6 +30,19 @@ class Arenas(unittest.TestCase):
     def test_a_name_without_a_file_gives_nothing(self):
         self.assertEqual(arena.named("nothere"), b"")
 
+    def test_a_map_has_its_own_teams_and_the_modes_rules(self):
+        teams = {arena.FACTIONS: (-86078750, -1225934644),
+                 arena.OUTFITS: (1, 2)}
+        for name in ("conquestsmall", "breakthrough"):
+            usual, own = (arena.decode(arena.named(name, changes))
+                          for changes in (None, teams))
+            changed = set(own.splitlines()) ^ set(usual.splitlines())
+            for setting, (one, other) in teams.items():
+                self.assertIn(f"{setting} = 0, 1: {one}, 2: {other}",
+                              changed)
+            self.assertTrue(all(line.split(" = ")[0] in teams
+                                for line in changed), changed)
+
     def test_comments_and_blank_lines_are_skipped(self):
         self.assertEqual(
             arena.encode("# a note\n\nIsCoop = true  # yes\n"),

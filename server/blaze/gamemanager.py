@@ -23,6 +23,7 @@ from pathlib import Path
 from .commands import Component
 from .session import dispatcher
 from ..content import arena as arenas
+from ..content.maps import map_factions, team_settings
 from ..model.game import Game, GameHost, GamePlayer, GameState, GameType
 from ..model.game import NetworkAddress, NetworkTopology, PlayerState
 from ..model.game import PlayerRemovedReason
@@ -1147,7 +1148,8 @@ def _glacier_revisions(content) -> dict:
 def _match_updates(session, game: Game, mix, map_index: int) -> list:
     """The attribute pushes EA sends while a match comes up."""
     entry = mix.entry(map_index)
-    factions = mix.factions()
+    factions = (map_factions(game_folder(session.world), entry["map"])
+                or mix.factions())
     updates = []
     revisions = _revisions(session.content)
     if revisions:
@@ -1582,9 +1584,10 @@ def write_reset_recipe(world, game: Game) -> bool:
         # the joining client waits for the match's Arena; this
         # build's server cannot fetch one, so the DLL feeds this
         # the server is given one only when the mode has its own
+        teams = team_settings(folder, lines[0].rpartition("/")[2])
         own, source = (world.pinned_arena, "pinned") \
-            if world.pinned_arena else own_arena(world, game)
-        arena = own or client_arena()
+            if world.pinned_arena else own_arena(world, game, teams)
+        arena = own or client_arena(teams)
         (folder / ARENA_FILE).write_text(arena)
         (folder / SERVER_ARENA_FILE).write_text(
             f"{lines[0]}\n{lines[1]}\n{own}\n")
@@ -1599,7 +1602,7 @@ def write_reset_recipe(world, game: Game) -> bool:
     return True
 
 
-def read_arena(name: str) -> str:
+def read_arena(name: str, teams=None) -> str:
     """One Arena out of data/arena as the hex the DLL reads, or
     nothing.
 
@@ -1607,13 +1610,13 @@ def read_arena(name: str) -> str:
     match runs on the game's defaults and the player stays online.
     """
     try:
-        return arenas.named(name).hex()
+        return arenas.named(name, teams).hex()
     except arenas.ArenaError as error:
         print(f"  ARENA NOT USED: {error}", flush=True)
         return ""
 
 
-def own_arena(world, game: Game) -> tuple:
+def own_arena(world, game: Game, teams=None) -> tuple:
     """The Arena made for this match and its name, or nothing.
 
     data/arena/<playlist>.txt wins, then data/arena/<mode>.txt, both
@@ -1632,20 +1635,20 @@ def own_arena(world, game: Game) -> tuple:
         own = "_".join(mix.name.lower().split())
         names = [mix.playlist().lower(), own, mode]
     for name in filter(None, names):
-        arena = read_arena(name)
+        arena = read_arena(name, teams)
         if arena:
             return arena, name
     return "", ""
 
 
-def client_arena() -> str:
+def client_arena(teams=None) -> str:
     """What a client is given when the mode has no Arena.
 
     A joining client waits for one, so it gets the Arena EA's server
     streamed for a real Breakthrough match, cut from a capture. The
     server runs fine without and keeps its defaults.
     """
-    return read_arena("breakthrough")
+    return read_arena("breakthrough", teams)
 
 
 def assign_seat(game: Game, player: GamePlayer) -> None:

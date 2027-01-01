@@ -39,7 +39,9 @@ MAX_BYTES = 4096
 # every per team value EA sent was sized 3
 TEAM_SLOTS = 3
 MAX_SLOTS = 256
-SLOTS_NOTE = re.compile(r"\((\d+) slots\)$")
+FACTIONS = "FactionID_PerTeam"
+OUTFITS = "SoldierVisualCustomizationOverride_PerTeam"
+SLOTS_NOTE =re.compile(r"\((\d+) slots\)$")
 
 # StreamedArena and StreamedMutator field numbers
 ARENA_MUTATORS = 1
@@ -258,15 +260,29 @@ def decode(raw: bytes) -> str:
     return text
 
 
-def load(path) -> bytes:
+def changed(text: str, teams: dict) -> str:
+    """An Arena's text where some settings have other values for the
+    teams, in their order."""
+    lines = [line for line in text.splitlines()
+             if line.partition("=")[0].strip() not in teams]
+    for name, values in teams.items():
+        slots = ", ".join(f"{team}: {value}"
+                          for team, value in enumerate(values, 1))
+        lines.append(f"{name} = 0, {slots}")
+    return "\n".join(lines) + "\n"
+
+
+def load(path, teams=None) -> bytes:
     """One Arena file, encoded. Its name is part of any error."""
     try:
-        return encode(Path(path).read_text(encoding="utf-8"))
+        text = Path(path).read_text(encoding="utf-8")
+        return encode(changed(text, teams) if teams else text)
     except (ArenaError, UnicodeDecodeError) as error:
         raise ArenaError(f"{Path(path).name}, {error}") from None
 
 
-def named(name: str) -> bytes:
-    """An Arena out of data/arena by name, or nothing."""
+def named(name: str, teams=None) -> bytes:
+    """An Arena out of data/arena by name, or nothing. A map may have
+    settings of its own for its teams."""
     path = ARENAS / f"{name}.txt"
-    return load(path) if path.is_file() else b""
+    return load(path, teams) if path.is_file() else b""

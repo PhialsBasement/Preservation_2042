@@ -4,14 +4,23 @@ A mod makes a map with a file `Overlays/<mod>/maps/<Name>.map`. Its
 first line names the stock map it starts out as, such as `mp_ridge`,
 and its second is the title that players see. A third line may name the
 modes it has, such as `ConquestSmall0`, with spaces between; without
-one it has all of its stock map's. A fourth may say where the map is. The menu shows what the
-backend tells it, so each map gets the records its stock map has: one
-for every mode, a title, and a place in the same playlists.
+one it has all of its stock map's. A fourth may say where the map is,
+and a fifth is for the explorer. A sixth names the two factions that
+fight on it, behind a folder that is for the explorer, and says
+`soldiers` at the end when those have looks of their own. Each line
+after that is a text of the map's own, such as the name of a faction: its
+id, then the words.
+
+The menu shows what the backend tells it, so each map gets the records
+its stock map has: one for every mode, a title, and a place in the
+same playlists.
 """
 import re
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from .arena import FACTIONS, OUTFITS
 from ..protobuf.codec import Field, Message, ProtobufError, WireType
 
 MODS, OFF = "Overlays", ("_", ".")
@@ -20,7 +29,12 @@ ENTRY_MAP, ENTRY_MODE = 1, 3
 ROTATION, ROTATION_ENTRY, ROTATION_MODE = 10, 1, 6
 TEXT_ID, TEXT, TEXT_KIND = 1, 2, 3
 PLAIN_TEXT = 201
-STAMP = 1
+STAMP, STAMP_BITS = 1, 0x7FFFFFFF
+SIDES_LINE, TEXTS_LINE = 5, 6
+TEAMS, SOLDIERS = 2, "soldiers"
+# the game's green and red team, whose outfits the map replaces.
+# it goes by their place in its list of outfits
+WORN = (1, 2)
 STOCK_TITLE = re.compile(rb"ID_LVL_[A-Z0-9_]+")
 PICTURE_TITLE = re.compile(rb"title=[^&]*")
 
@@ -32,6 +46,9 @@ class OwnMap:
     title: str
     modes: tuple = ()
     place: str = ""
+    texts: tuple = ()
+    sides: tuple = ()
+    has_soldiers: bool = False
 
     @property
     def title_id(self) -> str:
@@ -40,6 +57,41 @@ class OwnMap:
     @property
     def place_id(self) -> str:
         return f"ID_ARRIVAL_PLACE_{self.name.upper()}"
+
+
+def faction_number(name: str) -> int:
+    """The game's number for a faction, made from its name. It is
+    signed, as the game's own are sent."""
+    number = 5381
+    for byte in f"BFFactionId_{name}".encode():
+        number = (number * 33 ^ byte) & 0xFFFFFFFF
+    return number - (1 << 32) if number >> 31 else number
+
+
+def map_factions(game_dir, name: str) -> tuple:
+    """The factions that fight on a map, by team, or nothing when it
+    is the usual ones."""
+    own = _named(game_dir, name)
+    return tuple(faction_number(side) for side in own.sides) if own else ()
+
+
+def team_settings(game_dir, name: str) -> dict:
+    """What a match on a map has for its teams in place of the usual,
+    by the names of the Arena's settings."""
+    own = _named(game_dir, name)
+    if own is None or not own.sides:
+        return {}
+    settings = {FACTIONS: map_factions(game_dir, name)}
+    if own.has_soldiers:
+        settings[OUTFITS] = WORN
+    return settings
+
+
+def _named(game_dir, name: str):
+    if game_dir is None or not name:
+        return None
+    return next((own for own in find_maps(game_dir)
+                 if own.name.lower() == name.lower()), None)
 
 
 def find_maps(game_dir) -> list:
@@ -52,10 +104,16 @@ def find_maps(game_dir) -> list:
         lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
         like, title, modes, place = (line.strip()
                                      for line in (lines + ["", "", ""])[:4])
+        texts = [line.strip().partition(" ") for line in lines[TEXTS_LINE:]]
+        texts = tuple((name, words.strip()) for name, _, words in texts
+                      if words.strip())
+        sides = "".join(lines[SIDES_LINE:TEXTS_LINE]).split()[1:]
         if like:
             found[path.stem.lower()] = OwnMap(path.stem, like,
                                               title or path.stem,
-                                              tuple(modes.split()), place)
+                                              tuple(modes.split()), place,
+                                              texts, tuple(sides[:TEAMS]),
+                                              SOLDIERS in sides[TEAMS:])
     return list(found.values())
 
 
@@ -159,13 +217,18 @@ def _add_text(store, identifier: str, words: str):
 
 
 def _add_texts(store, own: OwnMap):
-    _add_text(store, own.title_id, own.title)
+    texts = [(own.title_id, own.title), *own.texts]
     if own.place:
-        _add_text(store, own.place_id, own.place)
-    # the game keeps texts until their stamp is another one
+        texts.append((own.place_id, own.place))
+    for name, words in texts:
+        _add_text(store, name, words)
+    # the game keeps texts until their stamp is another one, so
+    # other words have to make another stamp
+    words = repr(texts).encode()
     for record in store.list("translations_stamp"):
         stamp = Message.parse(bytes(record.payload))
-        stamp.set(STAMP, stamp.first(STAMP, 0) + 1)
+        before = stamp.first(STAMP, 0)
+        stamp.set(STAMP, zlib.crc32(words, before) & STAMP_BITS or 1)
         store.put("translations_stamp", record.identifier, stamp.to_bytes())
 
 
