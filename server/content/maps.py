@@ -1,0 +1,176 @@
+"""List maps from the game's mods folder in the menu.
+
+A mod makes a map with a file `Overlays/<mod>/maps/<Name>.map`. Its
+first line names the stock map it starts out as, such as `mp_ridge`,
+and its second is the title that players see. A third line may name the
+modes it has, such as `ConquestSmall0`, with spaces between; without
+one it has all of its stock map's. The menu shows what the
+backend tells it, so each map gets the records its stock map has: one
+for every mode, a title, and a place in the same playlists.
+"""
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..protobuf.codec import Field, Message, ProtobufError, WireType
+
+MODS, OFF = "Overlays", ("_", ".")
+BLUEPRINT, BLUEPRINT_MODES, MODE_ENTRY = "blueprints", 3, 2
+ENTRY_MAP, ENTRY_MODE = 1, 3
+ROTATION, ROTATION_ENTRY, ROTATION_MODE = 10, 1, 6
+TEXT_ID, TEXT, TEXT_KIND = 1, 2, 3
+PLAIN_TEXT = 201
+STAMP = 1
+STOCK_TITLE = re.compile(rb"ID_LVL_[A-Z0-9_]+")
+PICTURE_TITLE = re.compile(rb"title=[^&]*")
+
+
+@dataclass(frozen=True)
+class OwnMap:
+    name: str
+    like: str
+    title: str
+    modes: tuple = ()
+
+    @property
+    def title_id(self) -> str:
+        return f"ID_ARRIVAL_MAP_{self.name.upper()}"
+
+
+def find_maps(game_dir) -> list:
+    """The maps of every mod that is on."""
+    found = {}
+    folder = Path(game_dir) / MODS
+    for path in sorted(folder.glob("*/maps/*.map")):
+        if path.parent.parent.name.startswith(OFF):
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+        like, title, modes = (line.strip()
+                              for line in (lines + ["", ""])[:3])
+        if like:
+            found[path.stem.lower()] = OwnMap(path.stem, like,
+                                              title or path.stem,
+                                              tuple(modes.split()))
+    return list(found.values())
+
+
+def _changed(raw: bytes, change) -> bytes:
+    """The same message with `change` applied to every string in it."""
+    try:
+        message = Message.parse(raw)
+    except ProtobufError:
+        return change(raw)
+    if not message.fields or message.to_bytes() != raw:
+        return change(raw)
+    for field in message.fields:
+        if field.wire_type == WireType.LENGTH:
+            field.value = _changed(bytes(field.value), change)
+    return message.to_bytes()
+
+
+def _is_wanted(raw: bytes, own: OwnMap, mode_field: int) -> bool:
+    """Whether an entry is the stock map's, in a mode that ours has too."""
+    entry = Message.parse(raw)
+    if entry.text(ENTRY_MAP).lower() != own.like.lower():
+        return False
+    return not own.modes or entry.text(mode_field) in own.modes
+
+
+def _with_copies(fields: list, number: int, own: OwnMap, mode_field: int,
+                 copy) -> list:
+    """The fields, with a copy behind each entry of the stock map."""
+    out = []
+    for field in fields:
+        out.append(field)
+        if field.number == number and _is_wanted(bytes(field.value), own,
+                                                 mode_field):
+            out.append(Field(number, WireType.LENGTH,
+                             copy(bytes(field.value))))
+    return out
+
+
+def _mode_entry(own: OwnMap):
+    title = own.title_id.encode()
+
+    def change(text: bytes) -> bytes:
+        text = STOCK_TITLE.sub(title, text)
+        return PICTURE_TITLE.sub(b"title=" + title, text)
+
+    def copy(raw: bytes) -> bytes:
+        entry = Message.parse(_changed(raw, change))
+        entry.set_text(ENTRY_MAP, own.name)
+        return entry.to_bytes()
+    return copy
+
+
+def _rotation_entry(own: OwnMap):
+    def copy(raw: bytes) -> bytes:
+        entry = Message.parse(raw)
+        entry.set_text(ENTRY_MAP, own.name)
+        return entry.to_bytes()
+    return copy
+
+
+def _add_to_blueprints(store, own: OwnMap) -> int:
+    added = 0
+    for record in store.list(BLUEPRINT):
+        root = Message.parse(bytes(record.payload))
+        modes = root.message(BLUEPRINT_MODES)
+        if modes is None:
+            continue
+        before = len(modes.fields)
+        modes.fields = _with_copies(modes.fields, MODE_ENTRY, own,
+                                    ENTRY_MODE, _mode_entry(own))
+        added += len(modes.fields) - before
+        root.set(BLUEPRINT_MODES, modes.to_bytes(), WireType.LENGTH)
+        store.put(BLUEPRINT, record.identifier, root.to_bytes())
+    return added
+
+
+def _add_to_mixes(store, own: OwnMap) -> int:
+    added = 0
+    for record in store.list("mixes"):
+        mix = Message.parse(bytes(record.payload))
+        rotation = mix.message(ROTATION)
+        if rotation is None:
+            continue
+        before = len(rotation.fields)
+        rotation.fields = _with_copies(rotation.fields, ROTATION_ENTRY, own,
+                                       ROTATION_MODE, _rotation_entry(own))
+        if len(rotation.fields) == before:
+            continue
+        added += 1
+        mix.set(ROTATION, rotation.to_bytes(), WireType.LENGTH)
+        store.put("mixes", record.identifier, mix.to_bytes())
+    return added
+
+
+def _add_title(store, own: OwnMap):
+    text = Message()
+    text.set_text(TEXT_ID, own.title_id)
+    text.set_text(TEXT, own.title)
+    text.set(TEXT_KIND, PLAIN_TEXT)
+    store.put("translations", own.title_id, text.to_bytes())
+    # the game keeps texts until their stamp is another one
+    for record in store.list("translations_stamp"):
+        stamp = Message.parse(bytes(record.payload))
+        stamp.set(STAMP, stamp.first(STAMP, 0) + 1)
+        store.put("translations_stamp", record.identifier, stamp.to_bytes())
+
+
+def add_maps(store, game_dir, level_paths: dict) -> list:
+    """List every map of our own, and say where each one's level is."""
+    listed = []
+    for own in find_maps(game_dir):
+        stock = next((name for name in level_paths
+                      if name.lower() == own.like.lower()), None)
+        if stock is None or own.name in level_paths:
+            print(f"content: {own.name} is made from {own.like}, "
+                  f"which cannot be listed")
+            continue
+        level_paths[own.name] = re.sub(re.escape(stock), own.name,
+                                       level_paths[stock], flags=re.I)
+        modes, mixes = _add_to_blueprints(store, own), _add_to_mixes(store, own)
+        _add_title(store, own)
+        listed.append(f"{own.title} ({modes} modes, {mixes} playlists)")
+    return listed

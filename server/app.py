@@ -177,6 +177,12 @@ class GameServices:
             added = add_playlists(self.content)
             if added and not config.quiet:
                 print(f"content: added playlists {', '.join(added)}")
+            if config.game_dir:
+                from tools.selfhost import LEVEL_PATHS
+                from .content.maps import add_maps
+                maps = add_maps(self.content, config.game_dir, LEVEL_PATHS)
+                if maps and not config.quiet:
+                    print(f"content: added maps {', '.join(maps)}")
         # the admin commands read the rotation out of the content
         # store, so the world carries it rather than a session
         self.world.content = self.content
