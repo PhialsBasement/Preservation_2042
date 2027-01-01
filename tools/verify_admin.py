@@ -300,6 +300,16 @@ def run_protocol_checks(world):
     contains("a wrong password is refused", answer, "wrong password")
     listener.close()
 
+    print("finding a server on this machine")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))
+        ours = probe.getsockname()[0]
+    for address, wanted in ((ours, "127.0.0.1"), ("127.0.0.1", "127.0.0.1"),
+                            ("192.0.2.77", "192.0.2.77"),
+                            ("no address", "no address")):
+        check(f"{'our own address' if address == ours else address} "
+              f"is asked on {wanted}", hostmod.nearest(address), wanted)
+
     print("guarding the port")
     open_service = RconService(world, password="")
     check("loopback is served with no password",

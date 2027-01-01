@@ -161,7 +161,7 @@ def main():
         content_path=args.content,
         players_path=args.players,
         careers_path=args.careers,
-        game_dir=args.game_dir,
+        game_dir=args.game_dir or paths.default_game_dir(),
         https_port=args.https_port,
         blaze_port=args.blaze_port,
         redirector_port=args.redirector_port,
