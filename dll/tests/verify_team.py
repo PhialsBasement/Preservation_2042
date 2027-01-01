@@ -1,4 +1,4 @@
-"""Run the admin port's team and bots commands against a made up game.
+"""Run the admin port's team, bots and score commands against a made up game.
 
 A folder of pages read from a live game can be named, and then the
 game's own code does the moving.
@@ -15,7 +15,7 @@ DLL = Path(__file__).resolve().parents[1]
 def main():
     with tempfile.TemporaryDirectory(prefix="bf2042-team-test-") as folder:
         work = Path(folder)
-        for name in ("team", "bots"):
+        for name in ("team", "bots", "score"):
             subprocess.run([
                 os.environ.get("CC", "x86_64-w64-mingw32-gcc"),
                 "-O2", "-Wall", "-Wextra", "-Werror",
@@ -27,7 +27,8 @@ def main():
         env.update(WINEPREFIX=str(work / "wine"), WINEDEBUG="-all")
         pages = [f"Z:{Path(name).resolve()}" for name in sys.argv[1:2]]
         try:
-            for name, extra in (("team", pages), ("bots", [])):
+            for name, extra in (("team", pages), ("bots", []),
+                                ("score", [])):
                 subprocess.run(["wine", str(work / f"{name}.exe"), *extra],
                                cwd=work, env=env, check=True, timeout=90)
         finally:

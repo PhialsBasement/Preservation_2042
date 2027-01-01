@@ -192,6 +192,20 @@ through. Writing the number at `+0x68` of a player is not enough: the clients
 are sent a copy from `+0x18c`, so the player's own game stays on the old side
 and finds nowhere to deploy. A build with other code there refuses the command.
 
+`score` on the admin port says how many tickets each team has left of what it
+began with, and the seconds left in the round where the mode counts them.
+Nothing fixed in the game points at these, so the record is found by its shape:
+a map of team numbers, with an entry for each team and one for nobody, which
+holds the flags no team has taken. That takes reading through the server's memory
+on a low priority thread, every few seconds from the time a map is up until the
+round has its numbers, and rarely in a mode that has none. A number is given only
+when one of the counters the mode's rules send to the clients (an object of
+`144A3C988`, its value at `+0x48`) says the same. `score raw` adds the rest of
+the record, or what the last look came to. A search that keeps failing writes
+what it saw to the log, in lines that start with `score:`. It was read in
+Conquest and Breakthrough, and the time left in Conquest. Nothing is written to
+the game.
+
 `level <map> [mode] [arena]` on the admin port asks the backend for the new
 mode's Arena, applies it before the load, guards it during the load, and
 reports the load done once the new level is up. With the backend away, a new
@@ -225,6 +239,7 @@ The Makefile tracks every module and the configuration header as dependencies.
 | `repl/commands.inc` | Debugger registry, help, adapters and dispatch |
 | `repl/transport.inc`, `lifecycle.inc` | TCP sessions and DLL startup |
 | `runtime/hosting.inc`, `local_server.inc`, `players.inc`, `host_commands.inc` | Local hosting and player/bot management |
+| `runtime/score.inc` | The teams' tickets and the time left |
 | `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
 | `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
 | `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |

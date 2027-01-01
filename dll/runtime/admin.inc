@@ -554,6 +554,26 @@ static void AdminInfo(Resp *r) {
                 *(int32_t *)(obj + BFS_LOCKDOWN));
 }
 
+/* the score, once there is a level with somebody in it */
+static void AdminScoreNow(Resp *r, const char *arg) {
+    uint64_t server = AdminServerObj();
+    Roster roster;
+    if (!server || !ReadRoster(&roster, r, 0)) {
+        RAppend(r, "no server is running here\n");
+        return;
+    }
+    if (!roster.humans) {
+        RAppend(r, "no score yet, nobody is playing\n");
+        return;
+    }
+    uint64_t mark = SafeReadPtr((void *)(server + 0x70));
+    const char *level = (const char *)SafeReadPtr(
+        (void *)(server + SERVER_LEVELSETUP + LEVELSETUP_PATH));
+    for (int i = 0; level && i < 200 && CanRead(level + i, 1) && level[i]; i++)
+        mark = mark * 31 + (uint8_t)level[i];
+    AdminScore(r, arg, mark);
+}
+
 static void AdminRegister(Resp *r);
 
 static void AdminDispatch(const char *line, Resp *r) {
@@ -564,6 +584,9 @@ static void AdminDispatch(const char *line, Resp *r) {
     if (!strncmp(line, "kick", verb) && verb == 4) AdminKick(r, arg);
     else if (!strncmp(line, "players", verb) && verb == 7) AdminPlayers(r);
     else if (!strncmp(line, "team", verb) && verb == 4) AdminTeam(r, arg);
+    else if (!strncmp(line, "score", verb) && verb == 5) {
+        AdminScoreNow(r, arg);
+    }
     else if (!strncmp(line, "minplayers", verb) && verb == 10)
         AdminMinPlayers(r, arg);
     else if (!strncmp(line, "info", verb) && verb == 4) AdminInfo(r);
@@ -579,7 +602,7 @@ static void AdminDispatch(const char *line, Resp *r) {
     else if (!strncmp(line, "register", verb) && verb == 8)
         AdminRegister(r);
     else if (!strncmp(line, "help", verb) && verb == 4)
-        RAppend(r, "kick <player>\nteam <player> <1|2>\nplayers\n"
+        RAppend(r, "kick <player>\nteam <player> <1|2>\nplayers\nscore\n"
                    "minplayers [n]\n"
                    "bots [count|fill|off]\nlevel <map> [mode] [arena]\nrestart\n"
                    "shutdown [now]\ninfo\nproxyadd [n]\nproxykick\n"
