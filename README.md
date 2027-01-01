@@ -281,22 +281,48 @@ needs. The format is described in `server/content/arena.py`.
 
 ## Mod the game
 
-[bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) opens the
-game's archives: search them, see the textures, models and sounds, export them,
-and stack your own versions on top. It is ready built for Windows and Linux on
-its [releases page](https://github.com/PhialsBasement/bf2042-explorer/releases)
-and on [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/11). To build
-it from `explorer` you need [Rust](https://rustup.rs) and a git clone:
+![A soldier in a wingsuit gliding over the bay of a city by the sea, on a map made from scratch](docs/own-map.jpg)
+
+*A new map with its own place in the menu, in the real game.*
+
+[bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) has three
+programs, ready built for Windows and Linux on its
+[releases page](https://github.com/PhialsBasement/bf2042-explorer/releases) and
+on [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/11):
+
+| Program | Does |
+| --- | --- |
+| `bf2042-explorer` | searches the game's archives, shows and exports textures, models and sounds |
+| `bf2042-overlays` | installs your mods |
+| `bf2042-map` | makes a new map from a plan, with paths for bots |
+
+### Install a mod
+
+1. Put the mod's folder in `Overlays` in the game folder, next to any others.
+2. Close the game and run `bf2042-overlays`.
+3. Set `BF2042_MODS=1` in `bf2042.cfg`, which the first mod needs once.
+4. Start `run.py` again if the mod has a map. It reads them when it starts, and
+   says `content: added maps` with their names.
+
+The game's own files are never changed. To remove a mod, take its folder out of
+`Overlays`, or start the folder's name with `_`, and run `bf2042-overlays` again.
+
+New looks are only seen by players who have the mod. A new map is listed in the
+menu next to the stock ones, and everyone who plays it needs its mod, the host
+included.
+
+### Make your own
+
+[How to make a mod](https://github.com/PhialsBasement/bf2042-explorer#mods) and
+[how to make a map](https://github.com/PhialsBasement/bf2042-explorer#making-a-map)
+are in the explorer's README. To build the programs yourself you need
+[Rust](https://rustup.rs) and a git clone:
 
 ```bash
 git submodule update --init explorer
 cd explorer
 cargo run --release
 ```
-
-Mods load from the game folder once `bf2042.cfg` has `BF2042_MODS=1`. The game's
-own files are never changed, and only players who have a mod see it. How to make
-one is in the explorer's README.
 
 ## Principle: construct, never replay
 
