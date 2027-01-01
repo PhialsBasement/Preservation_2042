@@ -286,3 +286,58 @@ def named(name: str, teams=None) -> bytes:
     settings of its own for its teams."""
     path = ARENAS / f"{name}.txt"
     return load(path, teams) if path.is_file() else b""
+
+
+def team_size(raw: bytes, mode: str = "") -> int:
+    """How many a side this Arena plays with.
+
+    One that leaves it to the game is taken for what its mode is
+    known to have: 64 in Breakthrough and Conquest, 32 in the rest.
+    """
+    for line in decode(raw).splitlines():
+        name, _, value = line.partition("=")
+        if name.strip() == "MaxPlayerCount_PerTeam":
+            size = value.partition(",")[0].partition("(")[0].strip()
+            if size.isdecimal() and 0 < int(size) <= 64:
+                return int(size)
+    mode = mode.lower()
+    large = mode.startswith(("breakthrough", "conquest"))
+    return 64 if large and "small" not in mode else 32
+
+
+def versus(raw: bytes, side: int, bots: int, humans: int,
+           fixed: bool = False, mode: str = "") -> bytes:
+    """The same Arena with the players on one side and the bots on
+    the other. 0 bots means as many as a team has in this mode.
+
+    Usually the sides are just sized to fit, and the game's own
+    backfill fills what is left. `fixed` asks for Portal's PvE bots
+    instead, which are counted per team.
+    """
+    other = 3 - side
+    bots = bots or team_size(raw, mode)
+    wanted = {
+        "MaxPlayerCount_PerTeam": f"{bots}, {side}: {humans}",
+        "SpawnBalancing_MaxHumanCount": str(humans),
+        "Spawnbalancing_AIToHumanRatio": str(bots),
+        "SpawnBalancing_Warfare_MaxBackfillAICount": str(bots),
+        "Spawnbalancing_PlayerBufferSize": "0",
+        "AiBackfillEqualizeForTeams": "false",
+        "DiceAI_AllowMixedSquads": "false",
+    }
+    if fixed:
+        wanted |= {
+            "SpawnBalancing_Warfare_MaxBackfillAICount": "0",
+            "Spawnbalancing_Enable": "false",
+            "AiSpawnType": "1",
+            "AiMaxCount_PerTeam": f"0, {other}: {bots}",
+        }
+    return adjust(raw, wanted)
+
+
+def adjust(raw: bytes, wanted: dict) -> bytes:
+    """The same Arena with these settings in place of its own."""
+    kept = [line for line in decode(raw).splitlines()
+            if line.partition("=")[0].strip() not in wanted]
+    return encode("\n".join(kept + [f"{name} = {value}" for name, value
+                                    in wanted.items()]))

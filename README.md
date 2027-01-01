@@ -438,6 +438,7 @@ python3 -m tools.verify_dedicated   the dedicated server lifecycle
 python3 -m tools.verify_grpc <cap>  47 captured calls, byte exact
 python3 -m tools.verify_records     the preserved content archive
 python3 -m tools.verify_arenas      the match Arena files
+python3 -m tools.verify_sides       changing sides, and players against bots
 ```
 
 `roundtrip`, `verify_gamemanager`, `verify_login`, `verify_party` and a few

@@ -779,7 +779,7 @@ def join_game(session, request):
     else:
         # the slot it was given when it took the seat, so the host
         # finds the link it already built for this player
-        assign_seat(game, player)
+        assign_seat(game, player, session.world)
         player.connection_slot, player.state = player.link_slot, CONNECTED
 
     reply = session.build("Blaze::GameManager::JoinGameResponse", {
@@ -1143,6 +1143,11 @@ def _glacier_revisions(content) -> dict:
         if config is not None and config.text(2):
             found[tag] = config.text(2)
     return found
+
+
+def plain_mode(mode: str) -> str:
+    """Breakthrough0 as Breakthrough."""
+    return (mode or "").rstrip("0123456789")
 
 
 def _match_updates(session, game: Game, mix, map_index: int) -> list:
@@ -1624,9 +1629,21 @@ def own_arena(world, game: Game, teams=None) -> tuple:
     its own rules on both sides. A match whose mode was pinned or
     named by an admin has left its playlist, so only the mode counts.
     """
+    for name in own_arena_names(world, game):
+        arena = read_arena(name, teams)
+        if arena:
+            return changed_arena(world, arena, name)
+    if world is not None:
+        world.rules_in_use = None
+    return "", ""
+
+
+def own_arena_names(world, game: Game) -> list:
+    """The files a match's Arena may come from, best first."""
     from .matchmaking import load_mix
     mode = (game.mode or "").lower()
-    names = [mode]
+    # the same two a game server tries when its mode is changed
+    names = [f"{mode}pvevp", mode] if mode else []
     mix = load_mix(getattr(world, "content", None),
                    game.attributes.get("mixId", ""))
     if mix and mode in {entry["mode"].lower() for entry in mix.rotation}:
@@ -1634,11 +1651,46 @@ def own_arena(world, game: Game, teams=None) -> tuple:
         # so their own name is what tells them apart
         own = "_".join(mix.name.lower().split())
         names = [mix.playlist().lower(), own, mode]
-    for name in filter(None, names):
-        arena = read_arena(name, teams)
-        if arena:
-            return arena, name
-    return "", ""
+    return [name for name in names if name]
+
+
+def full_team(world, game, mode: str = "") -> int:
+    """How many bots fill a team in this match, or 0 for the game
+    server's own guess, when the mode has no Arena.
+
+    The server only knows its modes as they are without one, where
+    Breakthrough has 30 a side. The Arena makes that 64. Two seats a
+    team are left for players.
+    """
+    mode = plain_mode(mode).lower()
+    names = [f"{mode}pvevp", mode] if mode else []
+    if game is not None and mode in ("", plain_mode(game.mode).lower()):
+        names = own_arena_names(world, game) + names
+    for name in names:
+        try:
+            raw = arenas.named(name)
+        except arenas.ArenaError:
+            continue
+        if raw:
+            return max(1, arenas.team_size(raw, name) - 2)
+    return 0
+
+
+def changed_arena(world, arena: str, name: str) -> tuple:
+    """That Arena and its name, with players against bots on top when
+    an admin asked for it."""
+    versus = getattr(world, "versus", None)
+    if world is not None:
+        world.rules_in_use = {"versus": versus}
+    if versus is None:
+        return arena, name
+    try:
+        raw = arenas.versus(bytes.fromhex(arena), **versus, mode=name)
+    except arenas.ArenaError as error:
+        print(f"  ARENA LEFT AS IT WAS: {error}", flush=True)
+        return arena, name
+    return raw.hex(), (f"{name}, players on team {versus['side']} against "
+                       f"{versus['bots'] or 'a full team of'} bots")
 
 
 def client_arena(teams=None) -> str:
@@ -1651,12 +1703,13 @@ def client_arena(teams=None) -> str:
     return read_arena("breakthrough", teams)
 
 
-def assign_seat(game: Game, player: GamePlayer) -> None:
+def assign_seat(game: Game, player: GamePlayer, world=None) -> None:
     """Give a player its own connection slot and a team.
 
     The host keys its connection entry and tunnel key by the slot,
     so two players sharing one overwrite each other's link. The team
-    is chosen once, because the game says Blaze assigns them.
+    is chosen once, because the game says Blaze assigns them. An admin
+    who asked for players against bots gets them all on one side.
     """
     if not player.link_slot:
         player.link_slot = game.free_connection_slot()
@@ -1665,7 +1718,11 @@ def assign_seat(game: Game, player: GamePlayer) -> None:
         for other in game.players:
             if other is not player and 0 <= other.team < len(counts):
                 counts[other.team] += 1
-        player.team = counts.index(min(counts))
+        versus = getattr(world, "versus", None)
+        asked = getattr(world, "sides", {}).get(player.blaze_id)
+        player.team = (asked - 1 if asked else
+                       versus["side"] - 1 if versus
+                       else counts.index(min(counts)))
         player.team_assigned = True
 
 
@@ -1713,7 +1770,7 @@ def seat_player(player_session, host_session, game: Game, party_id: int,
     player.seated_at = time.time()
     player.late_join = late
     game.add_player(player)
-    assign_seat(game, player)
+    assign_seat(game, player, player_session.world)
     print(f"  seating {player.name!r} on {game.game_id} in slot "
           f"{player.link_slot} team {player.team} through matchmaking "
           f"{match_session}")
@@ -1907,6 +1964,7 @@ def remove_from_game(session, game, player_id: int,
             continue
         told.add(id(other))
         other.notify(GAME_MANAGER, PLAYER_REMOVED, removed)
+    forget_membership(session.world, game, player_id)
     # a dedicated game outlives its match: it is finished and parked
     # rather than destroyed, so the pool can hand it out again
     if game.dedicated:
@@ -1916,6 +1974,55 @@ def remove_from_game(session, game, player_id: int,
         return False
     session.world.games.pop(game_id, None)
     return True
+
+
+def forget_membership(world, game: Game, player_id: int) -> None:
+    """Let a player who left come back as if for the first time.
+
+    A pooled server keeps its game id from one match to the next. A
+    player still counted as a member there was told of the next match
+    before it was seated, and got no squad in it, so a new side never
+    reached the client.
+    """
+    if world is None:
+        return
+    left = [game]
+    if game.is_group is False:
+        for squad in list(world.games.values()):
+            if (squad.is_group and squad.template == "squad"
+                    and squad.attributes.get("currentGameId")
+                    == str(game.game_id)):
+                squad.players = [player for player in squad.players
+                                 if player.blaze_id != player_id]
+                left.append(squad)
+                if not squad.players:
+                    world.games.pop(squad.game_id, None)
+    session = _session_of(world, player_id)
+    for entry in left if session is not None else ():
+        if membership(entry) in session.memberships:
+            session.memberships.remove(membership(entry))
+
+
+def changed_team(world, game: Game, player_id: int, side: int) -> None:
+    """Follow a player the game server moved to the other team.
+
+    Only the count is kept right, for whoever joins next. The player's
+    own game already knows, and a squad here is no more than a shared
+    voice channel, so it goes along once all of it is on that team.
+    """
+    teams = {player.blaze_id: player.team for player in game.players}
+    for player in game.players:
+        if player.blaze_id == player_id:
+            player.team = teams[player_id] = side - 1
+    for squad in list(world.games.values()):
+        if (squad.is_group and squad.template == "squad"
+                and squad.attributes.get("currentGameId")
+                == str(game.game_id)
+                and any(player.blaze_id == player_id
+                        for player in squad.players)
+                and all(teams.get(player.blaze_id) == side - 1
+                        for player in squad.players)):
+            squad.attributes["team"] = str(side)
 
 
 PROXY_PREFIX = "proxy-"

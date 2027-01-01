@@ -139,6 +139,12 @@ class World:
     # Arena hex every reset writes, whatever the mode. with
     # none, the mode's own file in data/arena is used
     pinned_arena: str = ""
+    # players on one team against bots, as the versus command set it
+    versus: object = None
+    # the team an admin picked for a player, 1 or 2, by blaze id
+    sides: dict = field(default_factory=dict)
+    # what the running match was started with
+    rules_in_use: object = None
     # dedicated server games by id, each with the session hosting it
     dedicated_servers: dict = field(default_factory=dict)
     next_server_index: int = 0

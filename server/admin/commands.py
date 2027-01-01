@@ -584,9 +584,95 @@ def _bots(world, args, actor):
     link, trouble = host.for_game(world, game)
     if link is None:
         return trouble
-    said = host.tell(link, "bots " + (" ".join(rest) or "fill"))
+    said = host.tell(link, full_bots(world, game, rest))
     print(f"  rcon: {actor} set bots on {session.state.persona.name}")
     return f"{session.state.persona.name}: {said}"
+
+
+def full_bots(world, game, words, mode: str = "") -> str:
+    """The `bots` line for the game server. A full team is as large as
+    the match's rules make it, which the server does not know."""
+    from ..blaze.gamemanager import full_team
+    words = [word.lower() for word in words] or ["fill"]
+    if words == ["fill"]:
+        most = full_team(world, game, mode)
+        words += [str(most)] if most else []
+    return " ".join(["bots", *words])
+
+
+@command("versus", "versus [1|2|off] [bots|full] [players] [pve]",
+         "from the next match on, every player on one team against bots")
+def _versus(world, args, actor):
+    """Players on one team, bots on the other.
+
+    Kept until it is turned off or the backend stops. A match that is
+    already up keeps its teams and rules.
+    """
+    usage = ("usage: versus <1|2|off> [bots 1..64|full] [players 1..64] "
+             "[pve]")
+    words = [word.lower() for word in args]
+    if words == ["off"]:
+        world.versus = None
+        print(f"  rcon: {actor} turned versus off")
+        return "versus off, the next match is a normal one"
+    if words:
+        fixed = words[-1] == "pve"
+        numbers = words[:-1] if fixed else words
+        # 0 is a full team, as large as the next match's mode has them
+        full = numbers[1:2] == ["full"]
+        if full:
+            numbers[1] = "0"
+        if not (1 <= len(numbers) <= 3 and all(n.isdecimal()
+                                               for n in numbers)):
+            return usage
+        side, bots, humans = [int(n) for n in numbers] + \
+            [0, 2][len(numbers) - 1:]
+        full = full or len(numbers) == 1
+        if side not in (1, 2) or not (1 <= (bots or full) <= 64 and
+                                      1 <= humans <= 64):
+            return usage
+        world.versus = {"side": side, "bots": bots, "humans": humans,
+                        "fixed": fixed}
+        print(f"  rcon: {actor} set versus {world.versus}")
+    now = getattr(world, "versus", None)
+    if now is None:
+        return f"versus is off. {usage}"
+    return (f"from the next match: up to {now['humans']} player(s) on team "
+            f"{now['side']}, {now['bots'] or 'a full team of'} "
+            f"{'PvE ' if now['fixed'] else ''}bots on team "
+            f"{3 - now['side']}")
+
+
+@command("team", "team <player> <1|2|auto>",
+         "move a player to a team, in the match they are in and the next",
+         needs=2)
+def _team(world, args, actor):
+    """Pick a player's team.
+
+    Somebody in a match changes sides there and then, without leaving
+    it. The pick is kept, so they land on that team in later matches
+    too, until it is set to auto or the backend stops.
+    """
+    from . import sides
+    # this used to send people out of the match, which `now` asked for
+    words = args[:-1] if args[-1].lower() == "now" and len(args) > 2 \
+        else args
+    who, side = " ".join(words[:-1]), words[-1].lower()
+    if side not in ("1", "2", "auto"):
+        return "usage: team <player> <1|2|auto>"
+    session, why = find_session(world, who)
+    if session is None:
+        return why
+    persona = session.state.persona
+    print(f"  rcon: {actor} set team {side} for {persona.name}")
+    if side == "auto":
+        world.sides.pop(session.state.blaze_id, None)
+        return f"{persona.name} goes to whichever team has room"
+    world.sides[session.state.blaze_id] = int(side)
+    game = game_of(world, persona.persona_id)
+    if game is None:
+        return f"{persona.name} goes to team {side} on the next join"
+    return sides.move(world, game, session, int(side))[1]
 
 
 @command("minplayers", "minplayers [server] [n]",

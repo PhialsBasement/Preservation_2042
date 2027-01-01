@@ -121,4 +121,4 @@ static void CmdMkServer(Resp *r, const char *line) {
 static volatile int g_botWant;
 static volatile int g_botsOff;
 static uint64_t AiSpawnSettings(void);
-static int BotFillCount(void);
+static int BotFillCount(int most);
