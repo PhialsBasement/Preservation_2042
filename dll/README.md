@@ -210,6 +210,11 @@ read. Other modes answer that there is no score. `score raw` lists every counter
 with its id and its value, to find theirs. With other code at the two places
 nothing is hooked, and the command says so.
 
+`score <1|2> <left>` gives a team other tickets in the middle of a match, and it
+goes on counting from there. In Conquest the number is added to what the flags
+cost the team, on its way into the sum. In Breakthrough the tickets are put
+right each time the game hands them out, until a sector fills them up again.
+
 ```sh
 python3 dll/tests/verify_native_server.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_cores.py
@@ -238,7 +243,7 @@ The Makefile tracks every module and the configuration header as dependencies.
 | `repl/commands.inc` | Debugger registry, help, adapters and dispatch |
 | `repl/transport.inc`, `lifecycle.inc` | TCP sessions and DLL startup |
 | `runtime/hosting.inc`, `local_server.inc`, `players.inc`, `host_commands.inc` | Local hosting and player/bot management |
-| `runtime/score.inc` | The teams' tickets and the time left |
+| `runtime/score.inc`, `score_set.inc` | The teams' tickets and the time left, and a command to change the tickets |
 | `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
 | `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
 | `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |

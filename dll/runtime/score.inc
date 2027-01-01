@@ -30,6 +30,8 @@ enum {
        what the screen shows, and it alone has SCORE_LOST, the tickets
        a team lost to flags */
     SCORE_TICKETS, SCORE_LOST, SCORE_START1, SCORE_START2,
+    /* the same for team 1; SCORE_LOST is team 2's */
+    SCORE_LOST1,
     /* Breakthrough, where only the attackers have any */
     SCORE_ATTACK, SCORE_ATTACK_START,
     /* the seconds left, in both */
@@ -37,7 +39,7 @@ enum {
     SCORE_IDS
 };
 static const uint32_t SCORE_ID[SCORE_IDS] = {
-    0x11132d8e, 0x1140c941, 0x11d4b667, 0x1071966a,
+    0x11132d8e, 0x1140c941, 0x11d4b667, 0x1071966a, 0x11d524fa,
     0x10a1def0, 0x102abb9a, 0x11f03d47,
 };
 
@@ -228,7 +230,9 @@ static void ScoreList(Resp *r) {
     }
 }
 
-/* score [raw] */
+static void AdminScoreSet(Resp *r, const char *arg);
+
+/* score [raw], or score <team> <left> */
 static void AdminScore(Resp *r, const char *arg) {
     ScoreEntity clock;
     if (!g_scoreHooks) {
@@ -236,6 +240,7 @@ static void AdminScore(Resp *r, const char *arg) {
                    "elsewhere\n");
         return;
     }
+    if (*arg >= '0' && *arg <= '9') { AdminScoreSet(r, arg); return; }
     if (!ScoreConquest(r) && !ScoreBreakthrough(r))
         RAppend(r, "no score in this match\n");
     else if (ScoreLast(SCORE_CLOCK, &clock) && clock.value.time > 0 &&

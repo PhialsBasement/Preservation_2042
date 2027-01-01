@@ -485,7 +485,7 @@ static void AdminDispatch(const char *line, Resp *r) {
     else if (!strncmp(line, "help", verb) && verb == 4)
         RAppend(r, "kick <player>\nplayers\nminplayers [n]\n"
                    "bots [count|fill|off]\nlevel <map> [mode] [arena]\nrestart\n"
-                   "shutdown [now]\ninfo\nscore\nproxyadd [n]\nproxykick\n"
+                   "shutdown [now]\ninfo\nscore [<1|2> <left>]\nproxyadd [n]\nproxykick\n"
                    "Class.Field [value]   any registered setting\n");
     else if (!strncmp(line, "proxyadd", verb) && verb == 8)
         CmdProxyAdd(r, line);
