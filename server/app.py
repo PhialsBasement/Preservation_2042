@@ -9,6 +9,7 @@ Three ports, matching what the client expects:
 The client picks HTTP/2 through ALPN, so one listener serves both web
 protocols and dispatches on what was negotiated.
 """
+import os
 import signal
 import socket
 import ssl
@@ -28,7 +29,8 @@ from .blaze.session import BlazeSession, dispatcher
 from .blaze.redirector import Redirector
 from .content import ContentStore
 from .grpc import Gateway
-from .grpc.framing import encode_message, response_headers, response_trailers
+from .grpc.framing import (GZIP, decode_messages, encode_message,
+                           response_headers, response_trailers)
 from .grpc.routing import NOT_FOUND, RpcError
 from .http1 import ServiceConfig, build_router
 from .http2 import Http2Connection, PREFACE
@@ -46,6 +48,13 @@ READ_SIZE = 65536
 # how often an HTTP/2 connection with an open server stream checks
 # for messages to push while no bytes arrive
 STREAM_POLL = 0.5
+# how long one reply may take to leave. the poll above is a read
+# timeout, and python counts a whole write against it: the menu's
+# catalogues are megabytes, which a player on a slow link or a VPN
+# cannot take in half a second, so they were cut off mid login
+SEND_SECONDS = 120.0
+# replies this big are compressed for a client that takes gzip
+COMPRESS_FROM = 64 * 1024
 # where a client says which player it is launching as, before it
 # logs in. plain text, one line: "identity <name>"
 IDENTITY_PORT = 10041
@@ -627,9 +636,19 @@ class GameServices:
                           f"{bytes(response.body[:120])!r}")
                 conn.sendall(response.to_bytes())
 
+    @staticmethod
+    def _send(conn, data: bytes):
+        """Write everything, however slowly the player takes it."""
+        polling = conn.gettimeout()
+        conn.settimeout(SEND_SECONDS)
+        try:
+            conn.sendall(data)
+        finally:
+            conn.settimeout(polling)
+
     def _serve_http2(self, conn, state, peer="", pending=b""):
         http2 = Http2Connection()
-        conn.sendall(http2.initial_frames())
+        self._send(conn, http2.initial_frames())
         # server streams held open: stream id -> (path, session). the
         # socket is polled so their messages go out between reads
         streams = {}
@@ -647,12 +666,12 @@ class GameServices:
             if data:
                 requests, outgoing = http2.receive(data)
                 if outgoing:
-                    conn.sendall(outgoing)
+                    self._send(conn, outgoing)
                 for request in requests:
                     try:
                         state = self._bind_identity(request, state, peer)
                     except RpcError as refused:
-                        conn.sendall(http2.respond(
+                        self._send(conn, http2.respond(
                             request.stream_id, response_headers(), b"",
                             response_trailers(refused.code, refused.message)))
                         print(f"  grpc {request.path} refused: "
@@ -666,13 +685,13 @@ class GameServices:
                         for payload in first:
                             out += http2.push(request.stream_id,
                                               encode_message(payload))
-                        conn.sendall(out)
+                        self._send(conn, out)
                         streams[request.stream_id] = (request.path, state)
                         print(f"  grpc {request.path} held open as stream "
                               f"{request.stream_id}", flush=True)
                         continue
                     reply = self._answer_grpc(http2, request, state, peer)
-                    conn.sendall(reply)
+                    self._send(conn, reply)
                     if not self.config.quiet:
                         print(f"  grpc {request.path} -> {len(reply)}B")
                 if not self.config.quiet:
@@ -686,8 +705,9 @@ class GameServices:
                     continue
                 messages = self.gateway.stream_poll(path, owner)
                 if messages:
-                    conn.sendall(b"".join(http2.push(sid, encode_message(m))
-                                          for m in messages))
+                    self._send(conn, b"".join(
+                        http2.push(sid, encode_message(m))
+                        for m in messages))
                     print(f"  grpc stream {sid} {path}: pushed "
                           f"{len(messages)} message(s)", flush=True)
 
@@ -802,8 +822,25 @@ class GameServices:
             status = dict(reply.trailers).get("grpc-status", "0")
             print(f"  grpc {request.path} -> {len(reply.body)}B "
                   f"status={status}")
-        return http2.respond(request.stream_id, reply.headers, reply.body,
+        headers, body = self._compressed(request, reply)
+        return http2.respond(request.stream_id, headers, body,
                              reply.trailers)
+
+    @staticmethod
+    def _compressed(request, reply) -> tuple:
+        """The reply's headers and body, gzipped when that helps.
+
+        Only for a client that lists gzip in grpc-accept-encoding.
+        BF2042_GRPC_GZIP=0 sends everything as it is.
+        """
+        accepted = [name.strip() for name in str(request.headers.get(
+            "grpc-accept-encoding", "")).split(",")]
+        if (len(reply.body) < COMPRESS_FROM or GZIP not in accepted
+                or os.environ.get("BF2042_GRPC_GZIP") == "0"):
+            return reply.headers, reply.body
+        body = b"".join(encode_message(payload, GZIP)
+                        for _packed, payload in decode_messages(reply.body))
+        return list(reply.headers) + [("grpc-encoding", GZIP)], body
 
     def _extra_player(self, index: int) -> Session:
         """A distinct player for one connection.
