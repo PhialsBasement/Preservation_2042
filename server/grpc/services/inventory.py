@@ -56,6 +56,8 @@ class InventoryService:
         self._server_events = {}
         # item id to configuration id, read from the catalogue once
         self._configured = None
+        # quest families whose rewards are card items, read once
+        self._card_families = None
 
     def wallets(self, session):
         """Every currency the career holds.
@@ -164,7 +166,67 @@ class InventoryService:
             return []
         career = session.career
         return [self._with_configuration(record, career) for record in
-                self.content.select("items", self.owned_item_ids(session))]
+                self.content.select("items", self.owned_item_ids(session))] \
+            + self._sourced_payloads(career, card=False)
+
+    def _sourced_payloads(self, career, card: bool) -> list:
+        """Granted items the catalogue never preserved.
+
+        The recorded account had yet to earn some items, so they
+        have no record of their own, only a source: most mastery
+        attachments are among them. Leaving them out showed them
+        locked again on the next login. An item record is its id
+        and one of its sources, which is what EA sent for every
+        item it did list.
+        """
+        if not self.content:
+            return []
+        from ..schema import records
+        built = []
+        for item_id in dict.fromkeys(career.owned_items):
+            if self.content.get("items", item_id) is not None or \
+                    self.content.get("items_progress", item_id) is not None:
+                continue
+            record = self.content.get("item_sources", item_id)
+            if record is None or bool(self._item_type(item_id)) != card:
+                continue
+            source = Message.parse(record.payload).first(2)
+            if source is None:
+                # listed with no way to earn it. EA labels an item
+                # it hands to everybody this way
+                source = records.ItemsF8.build(
+                    unknown=records.ItemsF8F1.build(
+                        source_id="SID_UNKNOWN_SOURCE")).to_bytes()
+            built.append(records.Items.build(
+                item_id=item_id, sources=bytes(source)).to_bytes())
+        return built
+
+    def _quest_families(self, record) -> set:
+        """The families of the quests that reward an item: mastery,
+        hwprog and so on, the first word of each key."""
+        from ..schema import records
+        found = set()
+        for raw in records.ItemSources.read(record.payload).source or []:
+            source = records.ItemSourcesF2.read(raw)
+            if source.quest:
+                key = records.ItemSourcesF2F4.read(source.quest).quest_key
+                found.add((key or "").split("_")[0])
+        return found
+
+    def _rewards_cards(self, record) -> bool:
+        """Is an item with no record of its own a card item?
+
+        Told by its quest: every preserved reward of the mastery
+        family, for one, is on the player card.
+        """
+        if self._card_families is None:
+            seen = {"items": set(), "items_progress": set()}
+            for entry in self.content.list("item_sources"):
+                for name, families in seen.items():
+                    if self.content.get(name, entry.identifier) is not None:
+                        families |= self._quest_families(entry)
+            self._card_families = seen["items_progress"] - seen["items"]
+        return bool(self._quest_families(record) & self._card_families)
 
     def _with_configuration(self, record, career) -> bytes:
         """An item record carrying this player's own attachments.
@@ -435,7 +497,8 @@ class InventoryService:
         return [record.payload
                 for record in (self.content.list("items_progress")
                                if self.content else [])
-                if self._holds_card_item(career, record.identifier, record)]
+                if self._holds_card_item(career, record.identifier, record)] \
+            + self._sourced_payloads(career, card=True)
 
     def _holds_card_item(self, career, item_id: str, record=None) -> bool:
         """Has this career earned this player card item?
@@ -685,7 +748,10 @@ class InventoryService:
             return 0
         if self.content.get("items_progress", item_id) is not None:
             return 1
-        return 0
+        if self.content.get("items", item_id) is not None:
+            return 0
+        record = self.content.get("item_sources", item_id)
+        return 1 if record is not None and self._rewards_cards(record) else 0
 
     def server_notification(self, persona_id: int):
         """The next event for the stream the hosting server keeps
