@@ -190,10 +190,31 @@ mode's Arena, applies it before the load, guards it during the load, and
 reports the load done once the new level is up. With the backend away, a new
 mode is refused and the match is left as it is.
 
+`score` on the admin port says how many tickets each team has left of what it
+began with, and the seconds left in the round. A mode keeps its numbers in
+`SyncedInt` and `SyncedFloat` entities (vtables `144A3C988` and `144A3BE48`, the
+value at `+0x48`). The game makes each type in one place, so the server gets a
+hook there, at RVA `0x23295BB` and `0x23293AB`, which remembers the new entity.
+Which number it holds is told by its id from the map files, at
+`[entity+0x30]+0x18`:
+
+| Id | Number |
+| --- | --- |
+| `0x11132D8E` | Conquest: tickets left, a counter for each team. There are four, since the bundles carry two ticket systems. The two that count hang under the same bus as `0x1140C941` |
+| `0x11D4B667`, `0x1071966A` | Conquest: what each team began with. They were equal so far, so which is whose is a guess |
+| `0x10A1DEF0`, `0x102ABB9A` | Breakthrough: the attackers' tickets, and what they began with |
+| `0x11F03D47` | The seconds left, in both |
+
+An entity that is gone has lost its vtable, so each one is checked before it is
+read. Other modes answer that there is no score. `score raw` lists every counter
+with its id and its value, to find theirs. With other code at the two places
+nothing is hooked, and the command says so.
+
 ```sh
 python3 dll/tests/verify_native_server.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_cores.py
 python3 dll/tests/verify_exit_reason.py
+python3 dll/tests/verify_score.py
 python3 dll/tests/verify_thread_slots.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_arena.py
 ```
@@ -217,6 +238,7 @@ The Makefile tracks every module and the configuration header as dependencies.
 | `repl/commands.inc` | Debugger registry, help, adapters and dispatch |
 | `repl/transport.inc`, `lifecycle.inc` | TCP sessions and DLL startup |
 | `runtime/hosting.inc`, `local_server.inc`, `players.inc`, `host_commands.inc` | Local hosting and player/bot management |
+| `runtime/score.inc` | The teams' tickets and the time left |
 | `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
 | `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
 | `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |
