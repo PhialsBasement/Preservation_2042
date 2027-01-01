@@ -19,6 +19,7 @@ from tools.selfhost import LEVEL_PATHS                         # noqa: E402
 BREAKTHROUGH = ("1748432994856_b15d815709c521c0347a86f85d981f76fe8e0384"
                 "9a7e19899a358cf2d1897d61")
 STOCK, NAME, TITLE = "MP_Ridge", "MP_Beach", "Beach"
+PLACE = "Vice City, Leonida"
 ONE_MODE_MAP, ONLY_MODE = "MP_Empty", "ConquestSmall0"
 PATH = "Season01/Game/Levels/MP_Beach/MP_Beach"
 MODES_AT, ENTRY, MAP, MODE = 3, 2, 1, 2
@@ -43,7 +44,7 @@ def main():
             maps = Path(folder) / "Overlays" / mod / "maps"
             maps.mkdir(parents=True)
             name = NAME if mod == "beach" else "MP_Other"
-            (maps / f"{name}.map").write_text(f"mp_ridge\n{TITLE}\n")
+            (maps / f"{name}.map").write_text(f"mp_ridge\n{TITLE}\n\n{PLACE}\n")
         # a map that has only one of its stock map's modes
         one = Path(folder) / "Overlays" / "empty" / "maps"
         one.mkdir(parents=True)
@@ -54,6 +55,7 @@ def main():
     mix = load_mix(store, BREAKTHROUGH)
     index = asked_index(mix, {"DESIRED_LEVELS": NAME})
     record = store.get("translations", "ID_ARRIVAL_MAP_MP_BEACH")
+    place = store.get("translations", "ID_ARRIVAL_PLACE_MP_BEACH")
     checks = {
         "both maps are listed, and none of a mod that is off":
             len(listed) == 2,
@@ -70,6 +72,8 @@ def main():
         "its level is found": paths.get(NAME) == PATH,
         "its title is sent": record is not None
             and Message.parse(bytes(record.payload)).text(2) == TITLE,
+        "its place is sent": place is not None
+            and Message.parse(bytes(place.payload)).text(2) == PLACE,
     }
     for name, passed in checks.items():
         print(f"  {'ok  ' if passed else 'FAIL'} {name}")

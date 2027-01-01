@@ -4,7 +4,7 @@ A mod makes a map with a file `Overlays/<mod>/maps/<Name>.map`. Its
 first line names the stock map it starts out as, such as `mp_ridge`,
 and its second is the title that players see. A third line may name the
 modes it has, such as `ConquestSmall0`, with spaces between; without
-one it has all of its stock map's. The menu shows what the
+one it has all of its stock map's. A fourth may say where the map is. The menu shows what the
 backend tells it, so each map gets the records its stock map has: one
 for every mode, a title, and a place in the same playlists.
 """
@@ -31,10 +31,15 @@ class OwnMap:
     like: str
     title: str
     modes: tuple = ()
+    place: str = ""
 
     @property
     def title_id(self) -> str:
         return f"ID_ARRIVAL_MAP_{self.name.upper()}"
+
+    @property
+    def place_id(self) -> str:
+        return f"ID_ARRIVAL_PLACE_{self.name.upper()}"
 
 
 def find_maps(game_dir) -> list:
@@ -45,12 +50,12 @@ def find_maps(game_dir) -> list:
         if path.parent.parent.name.startswith(OFF):
             continue
         lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
-        like, title, modes = (line.strip()
-                              for line in (lines + ["", ""])[:3])
+        like, title, modes, place = (line.strip()
+                                     for line in (lines + ["", "", ""])[:4])
         if like:
             found[path.stem.lower()] = OwnMap(path.stem, like,
                                               title or path.stem,
-                                              tuple(modes.split()))
+                                              tuple(modes.split()), place)
     return list(found.values())
 
 
@@ -145,12 +150,18 @@ def _add_to_mixes(store, own: OwnMap) -> int:
     return added
 
 
-def _add_title(store, own: OwnMap):
+def _add_text(store, identifier: str, words: str):
     text = Message()
-    text.set_text(TEXT_ID, own.title_id)
-    text.set_text(TEXT, own.title)
+    text.set_text(TEXT_ID, identifier)
+    text.set_text(TEXT, words)
     text.set(TEXT_KIND, PLAIN_TEXT)
-    store.put("translations", own.title_id, text.to_bytes())
+    store.put("translations", identifier, text.to_bytes())
+
+
+def _add_texts(store, own: OwnMap):
+    _add_text(store, own.title_id, own.title)
+    if own.place:
+        _add_text(store, own.place_id, own.place)
     # the game keeps texts until their stamp is another one
     for record in store.list("translations_stamp"):
         stamp = Message.parse(bytes(record.payload))
@@ -171,6 +182,6 @@ def add_maps(store, game_dir, level_paths: dict) -> list:
         level_paths[own.name] = re.sub(re.escape(stock), own.name,
                                        level_paths[stock], flags=re.I)
         modes, mixes = _add_to_blueprints(store, own), _add_to_mixes(store, own)
-        _add_title(store, own)
+        _add_texts(store, own)
         listed.append(f"{own.title} ({modes} modes, {mixes} playlists)")
     return listed
