@@ -6,8 +6,9 @@ and its second is the title that players see. A third line may name the
 modes it has, such as `ConquestSmall0`, with spaces between; without
 one it has all of its stock map's. A fourth may say where the map is,
 and a fifth is for the explorer. A sixth names the two factions that
-fight on it, behind a folder that is for the explorer, and says
-`soldiers` at the end when those have looks of their own. Each line
+fight on it, behind a folder that is for the explorer, in the order of
+the teams. In Breakthrough team 1 attacks. Behind them it says
+`soldiers` when those have looks of their own. Each line
 after that is a text of the map's own, such as the name of a faction: its
 id, then the words.
 
