@@ -1,8 +1,16 @@
 """The Arena text files: python3 -m tools.verify_arenas."""
 import hashlib
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
-from server.content import arena
+from server.blaze.gamemanager import own_arena
+from server.blaze.matchmaking import load_mix
+from server.content import ContentStore, arena
+
+ROOT = Path(__file__).resolve().parent.parent
+DIFFICULTY = "AI_DifficultyLevel_PerTeam_SoloCoop"
+LEVELS = {"pveeasy": 0, "pvemedium": 1, "pvehard": 2}
 
 # EA's 392 bytes, as captured from a live Breakthrough match
 EA_CAPTURE = ("805839286967320eed67df748b6b9abe"
@@ -26,6 +34,32 @@ class Arenas(unittest.TestCase):
         raw = arena.named("breakthrough")
         self.assertEqual(
             (hashlib.sha256(raw).hexdigest(), len(raw)), EA_CAPTURE)
+
+    def test_bots_are_as_hard_as_the_menu_says(self):
+        store = ContentStore()
+        store.load(ROOT / "data" / "content.bfa")
+        seen = []
+        for record in store.list("mixes"):
+            mix = load_mix(store, record.identifier)
+            name = mix.playlist().lower() if mix else ""
+            level = next((number for word, number in LEVELS.items()
+                          if name.endswith(word)), None)
+            if level is None:
+                continue
+            seen.append(name)
+            world = SimpleNamespace(content=store)
+            game = SimpleNamespace(mode=mix.rotation[0]["mode"],
+                                   attributes={"mixId": record.identifier})
+            raw, source = own_arena(world, game)
+            with self.subTest(name):
+                self.assertEqual(source, name)
+                self.assertIn(f"{DIFFICULTY} = 3, 1: {level}, 2: {level}",
+                              arena.decode(bytes.fromhex(raw)).splitlines())
+        self.assertEqual(len(seen), 6, seen)
+
+    def test_easy_breakthrough_is_what_ea_sent(self):
+        self.assertEqual(arena.named("breakthroughpveeasy"),
+                         arena.named("breakthrough"))
 
     def test_a_name_without_a_file_gives_nothing(self):
         self.assertEqual(arena.named("nothere"), b"")

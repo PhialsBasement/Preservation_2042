@@ -1,0 +1,26 @@
+# Co-op Breakthrough for four players, hard bots
+MasteryLevelCap = 12
+AwardFilter = true, 0: true, 1: true, 2: true, 3: false, 4: true, 5: true, 6: false, 7: false, 8: false, 9: true, 10: true, 11: true, 12: false (18 slots)
+PersistStats = false
+ProgressionModeUIType = 1
+XpCapValue = 450
+XPModifierPerformance = 0.5
+XPModifierRibbons = 0.4
+XpCapIntervalInSeconds = 180
+Spawnbalancing_AIToHumanRatio = 64
+Spawnbalancing_Enable = true
+SpawnBalancing_MaxHumanCount = 4
+Spawnbalancing_PlayerBufferSize = 0
+BTs_Lobby_PlayersRequiredToStartTimer = 1
+DiceAI_AllowMixedSquads = true
+BTs_Lobby_PlayersRequiredToSpeedUpTimer = 4
+IsCoop = true
+BTs_Lobby_FillingUpServer_WaitTime = 10
+BT_Lobby_PlayersRequiredToStartTimer = 1
+BT_Lobby_FillingUpServer_WaitTime = 10
+BT_Lobby_PlayersRequiredToSpeedUpTimer = 4
+BTs_Lobby_MaxPlayers = 4
+BT_Lobby_MaxPlayers = 4
+FactionID_PerTeam = 0, 1: 753847964, 2: -1345154873
+AI_DifficultyLevel_PerTeam_SoloCoop = 3, 1: 2, 2: 2
+IsPlayerExperience = false
