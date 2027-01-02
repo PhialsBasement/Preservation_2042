@@ -285,6 +285,14 @@ python3 -m tools.build_arena --decode HEX    captured bytes as text
 An Arena replaces the one before it, so it has to carry every setting the match
 needs. The format is described in `server/content/arena.py`.
 
+## Script a match
+
+A match can run a script of yours on the match server: react to kills, captured
+flags and deploys, move, heal, arm or kill players, set scores, hand over flags
+and show messages. It is TypeScript or Lua with the actions of the game's own
+Portal. It works in Portal modes, and with a mod in Conquest and Breakthrough, on
+the game's maps and your own. [How to write one](scripting/README.md).
+
 ## Use the web panel
 
 ![The panel in a browser: tickets, bots and players of both teams, and the rule sets of the picked server](docs/panel.jpg)

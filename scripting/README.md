@@ -16,15 +16,15 @@ Build once after every change (`npm install` the first time):
 cd scripting && npm run build
 ```
 
-That writes `data/experiences/<name>/script.lua` and `texts.json`. Start it by
-name in a Portal mode:
+That writes `data/experiences/<name>/script.lua` and `texts.json`. You can also
+write these two by hand, in Lua. Start it by name:
 
 ```sh
 python3 -m tools.rcon --port 27280 'level MP_Orbital ModBuilderCustom0 launch'
 ```
 
-One named after a playlist or mode, such as `modbuildercustom`, starts by
-itself. `script reload` runs a newly built script in the match that is on.
+One named after a playlist or mode, such as `modbuildercustom`, `conquest` or
+`breakthrough`, starts by itself. `script reload` runs a newly built script in the match that is on.
 
 ## Check what works
 
@@ -42,7 +42,25 @@ The results are in `bf2042_repl_server.log` in the game folder, as `script: chec
   sent the list before the match. Use `mod.Message("Kills: {}", kills)` for what
   changes. New texts show from the next level on.
 - A script that keeps the server busy for more than 250 ms is stopped.
-- Scripts cannot reach files. Normal modes need the `scripting` mod on the map.
+- Scripts cannot reach files.
+- Set scores once the round runs, as the game starts all of them over then.
+  Outside of Portal a team's score is its tickets. A player's ranks the squads on
+  the scoreboard, which has no column for it.
+- Outside of Portal a script cannot end the round or change its time yet, and
+  does not know the M-COMs of Rush.
+
+## Outside of Portal
+
+Conquest, Breakthrough and other modes need Portal's engine on the map, and
+everyone who plays needs the same files as the server:
+
+- **The game's own maps:** `bf2042-scripting mp_orbital conquestsmall0`, and then
+  `bf2042-overlays`. Both are in
+  [bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer/releases).
+- **Your own maps:** `"scripts": true` in the plan, and make the map again.
+
+Flags go by the letter of their sector and their number in it, such as
+`mod.CapturePoints.B2`.
 
 ## How it travels
 
