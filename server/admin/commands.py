@@ -14,7 +14,10 @@ speaks those, which keeps the two routes honest about meaning.
 """
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
+
+from ..model.picks import follow_default, rules_for, set_rule
 
 COMMANDS = {}
 ORDER = []
@@ -178,6 +181,42 @@ def pick_server(world, args) -> tuple:
         return listed[0][0], listed[0][1], "", args
     return None, None, (f"several servers: {describe_servers(listed)}. "
                         f"use select <index>, or name one"), args
+
+
+def pick_scope(world, args, known=()) -> tuple:
+    """Whose setting a command is about: one server's own, or with
+    `global` in front the default of them all, which is no match and
+    no complaint.
+
+    As in pick_server, but a short number in front belongs to the
+    command: `versus 1 2` could be read two ways. So a server goes by
+    its name or its match here. The words a command knows are never
+    taken for part of a name.
+    """
+    first = args[0].lower() if args else ""
+    if first == "global":
+        return None, "", args[1:]
+    if first and first not in known and not (
+            first.isdigit() and len(first) < 4):
+        found = match_server(servers(world), first)
+        if found is not None:
+            return found[0], "", args[1:]
+    game, _, why, _ = pick_server(world, [])
+    return game, why, args
+
+
+@contextmanager
+def loading(world, game, level: str):
+    """Around telling a game server to load a map.
+
+    It asks for the rules of the new mode before it answers, and then
+    they have to be this server's, for that map.
+    """
+    before, world.loading = world.loading, (game, level)
+    try:
+        yield
+    finally:
+        world.loading = before
 
 
 def match_server(listed, text: str):
@@ -513,8 +552,10 @@ def _level(world, args, actor):
     link, trouble = host.for_game(world, game)
     if link is None:
         return trouble
-    said = host.tell(link, "level " + " ".join(rest))
-    _follow_level(world, game, rest[0], rest[1] if len(rest) > 1 else "")
+    with loading(world, game, rest[0]):
+        said = host.tell(link, "level " + " ".join(rest))
+    _follow_level(world, game, rest[0], rest[1] if len(rest) > 1 else "",
+                  "posted" in said)
     print(f"  rcon: {actor} sent {session.state.persona.name} to {rest[0]}")
     return f"{session.state.persona.name}: {said}"
 
@@ -522,14 +563,24 @@ def _level(world, args, actor):
 @command("restart", "restart [server]", "that server loads its level again")
 def _restart(world, args, actor):
     print(f"  rcon: {actor} restarted a level")
-    return on_server(world, args, "restart")
+    return _new_round(world, args)
 
 
 @command("nextround", "nextround [server]",
          "the round restarts on the same level, as restartRound does")
 def _nextround(world, args, actor):
     print(f"  rcon: {actor} started the next round")
-    return on_server(world, args, "restart")
+    return _new_round(world, args)
+
+
+def _new_round(world, args) -> str:
+    """Load the level again, which is another match for the history."""
+    said = on_server(world, args, "restart")
+    game = pick_server(world, args)[0]
+    if game is not None and "posted" in said and \
+            game.game_id in world.matches.live:
+        world.matches.started(game)
+    return said
 
 
 @command("nextlevel", "nextlevel [server]",
@@ -545,8 +596,10 @@ def _nextlevel(world, args, actor):
     link, why = host.for_game(world, game)
     if link is None:
         return why
-    said = host.tell(link, f"level {entry['path']} {entry['mode']}")
-    _follow_level(world, game, entry["map"], entry["mode"])
+    with loading(world, game, entry["map"]):
+        said = host.tell(link, f"level {entry['path']} {entry['mode']}")
+    _follow_level(world, game, entry["map"], entry["mode"],
+                  "posted" in said)
     print(f"  rcon: {actor} sent {session.state.persona.name} to "
           f"{entry['map']}")
     return f"{session.state.persona.name}: {said}"
@@ -584,9 +637,194 @@ def _bots(world, args, actor):
     link, trouble = host.for_game(world, game)
     if link is None:
         return trouble
-    said = host.tell(link, "bots " + (" ".join(rest) or "fill"))
+    said = host.tell(link, full_bots(world, game, rest))
     print(f"  rcon: {actor} set bots on {session.state.persona.name}")
     return f"{session.state.persona.name}: {said}"
+
+
+def full_bots(world, game, words, mode: str = "") -> str:
+    """The `bots` line for the game server. A full team is as large as
+    the match's rules make it, which the server does not know."""
+    from ..blaze.gamemanager import full_team
+    words = [word.lower() for word in words] or ["fill"]
+    if words == ["fill"]:
+        most = full_team(world, game, mode)
+        words += [str(most)] if most else []
+    return " ".join(["bots", *words])
+
+
+RULE_WORDS = ("off", "default")
+ANY_SERVER = ("no game server is connected. put `global` in front to set "
+              "what every server starts with")
+
+
+def _scope(world, args, known) -> tuple:
+    """The same as pick_scope, with help when there is no server."""
+    game, why, rest = pick_scope(world, args, (*RULE_WORDS, *known))
+    return game, why if servers(world) or not why else ANY_SERVER, rest
+
+
+def _where(world, game, name: str) -> str:
+    """What a rule was set for, in front of what it is by now."""
+    if game is None:
+        return "every server without its own, from the next match"
+    kept = "its own" if name in game.picks.rules else "the default"
+    return f"{server_key(world, game)}, from the next match ({kept})"
+
+
+@command("versus", "versus [server|global] [1|2|off|default] [bots|full] "
+         "[players] [pve]",
+         "from the next match on, every player on one team against bots")
+def _versus(world, args, actor):
+    """Players on one team, bots on the other.
+
+    Every server has the global setting until it gets its own, and
+    `default` takes that away again. Kept until the backend stops. A
+    match that is already up keeps its teams and rules.
+    """
+    usage = ("usage: versus [server|global] <1|2|off|default> "
+             "[bots 1..64|full] [players 1..64] [pve]")
+    game, why, rest = _scope(world, args, ("1", "2", "full", "pve"))
+    if why:
+        return why
+    words = [word.lower() for word in rest]
+    if words == ["default"] and game is not None:
+        follow_default(game, "versus")
+    elif words == ["off"]:
+        set_rule(world, game, "versus", None)
+    elif words:
+        fixed = words[-1] == "pve"
+        numbers = words[:-1] if fixed else words
+        # 0 is a full team, as large as the next match's mode has them
+        full = numbers[1:2] == ["full"]
+        if full:
+            numbers[1] = "0"
+        if not (1 <= len(numbers) <= 3 and all(n.isdecimal()
+                                               for n in numbers)):
+            return usage
+        side, bots, humans = [int(n) for n in numbers] + \
+            [0, 2][len(numbers) - 1:]
+        full = full or len(numbers) == 1
+        if side not in (1, 2) or not (1 <= (bots or full) <= 64 and
+                                      1 <= humans <= 64):
+            return usage
+        set_rule(world, game, "versus", {"side": side, "bots": bots,
+                                         "humans": humans, "fixed": fixed})
+    now = rules_for(world, game)["versus"]
+    where = _where(world, game, "versus")
+    if words:
+        print(f"  rcon: {actor} set versus {' '.join(words)}: {where}")
+    if now is None:
+        return f"{where}: versus is off" + ("" if words else f". {usage}")
+    return (f"{where}: up to {now['humans']} player(s) on team "
+            f"{now['side']}, {now['bots'] or 'a full team of'} "
+            f"{'PvE ' if now['fixed'] else ''}bots on team "
+            f"{3 - now['side']}")
+
+
+@command("presets", "presets [server|global] [name ...|off|default]",
+         "ready made rules for the next match, such as hardcore")
+def _presets(world, args, actor):
+    """Switch rule presets on, in place of the ones before."""
+    from ..content import arena
+    from ..panel import rules
+    game, why, rest = _scope(world, args, rules.PRESETS)
+    if why:
+        return why
+    words = [word.lower() for word in rest]
+    if words == ["default"] and game is not None:
+        follow_default(game, "presets")
+    elif words:
+        try:
+            picked = rules.chosen([] if words == ["off"] else words)
+            # one that does not fit should fail here, where somebody
+            # is looking, and not as the match starts
+            base = arena.named("rush")
+            if base:
+                arena.adjust(base, rules.settings(
+                    picked, game.level if game else "",
+                    rules_for(world, game)["versus"])
+                    or {"XpCapValue": "10000"})
+        except ValueError as error:
+            return f"{error} There are: {', '.join(rules.PRESETS)}."
+        set_rule(world, game, "presets", picked)
+    where = _where(world, game, "presets")
+    if words:
+        print(f"  rcon: {actor} set presets {' '.join(words)}: {where}")
+    return f"{where}: {' '.join(rules_for(world, game)['presets']) or 'none'}"
+
+
+@command("nextmatch", "nextmatch [server] [<MAP> <MODE>|off]",
+         "the map of that server's next match, whatever is searched for")
+def _nextmatch(world, args, actor):
+    from tools.selfhost import LEVEL_PATHS
+    game, why, rest = pick_scope(world, args, ("off",))
+    if why:
+        return why
+    if game is None or len(rest) > 2:
+        return "usage: nextmatch [server] [<MAP> <MODE>|off]"
+    if [word.lower() for word in rest] == ["off"]:
+        game.picks.next_match = ()
+    elif rest:
+        level = next((name for name in LEVEL_PATHS
+                      if name.lower() == rest[0].lower()), "")
+        if not level or LEVEL_PATHS[level].startswith("Mica/"):
+            return f"the server cannot load {rest[0]!r}"
+        if len(rest) < 2 or not rest[1].isalnum():
+            return "usage: nextmatch [server] [<MAP> <MODE>|off]"
+        game.picks.next_match = level, rest[1]
+    picked = " ".join(game.picks.next_match) or "as the player searches"
+    where = server_key(world, game)
+    if rest:
+        print(f"  rcon: {actor} set the next match of {where}: {picked}")
+    return f"{where}, next match: {picked}"
+
+
+@command("team", "team [server] <player> <1|2|auto>",
+         "move a player to a team, in the match they are in and the next",
+         needs=2)
+def _team(world, args, actor):
+    """Pick a player's team on one server.
+
+    Somebody in a match changes sides there and then, without leaving
+    it, and that match says which server is meant. The pick is kept,
+    so they land on that team in later matches there too, until it is
+    set to auto or the backend stops.
+    """
+    from . import sides
+    # this used to send people out of the match, which `now` asked for
+    words = args[:-1] if args[-1].lower() == "now" and len(args) > 2 \
+        else args
+    who, side = words[:-1], words[-1].lower()
+    if side not in ("1", "2", "auto"):
+        return "usage: team [server] <player> <1|2|auto>"
+    session, why = find_session(world, " ".join(who))
+    game = None
+    if session is None and len(who) > 1:
+        # a name can have a space in it, so the server comes second
+        named, _, rest = pick_scope(world, who)
+        if named is not None and len(rest) < len(who):
+            game = named
+            session, why = find_session(world, " ".join(rest))
+    if session is None:
+        return why
+    persona = session.state.persona
+    playing = game_of(world, persona.persona_id)
+    if game is None and playing is not None and server_key(world, playing):
+        game = playing
+    if game is None:
+        game, _, why, _ = pick_server(world, [])
+        if game is None:
+            return why
+    where = server_key(world, game)
+    print(f"  rcon: {actor} set team {side} for {persona.name} on {where}")
+    if side == "auto":
+        game.picks.sides.pop(session.state.blaze_id, None)
+        return f"{persona.name} goes to whichever team has room on {where}"
+    game.picks.sides[session.state.blaze_id] = int(side)
+    if game is not playing:
+        return f"{persona.name} goes to team {side} on joining {where}"
+    return sides.move(world, game, session, int(side))[1]
 
 
 @command("minplayers", "minplayers [server] [n]",
@@ -602,7 +840,7 @@ def _shutdown(world, args, actor):
     return on_server(world, args, "shutdown")
 
 
-def _follow_level(world, game, level: str, mode: str):
+def _follow_level(world, game, level: str, mode: str, posted: bool):
     """Keep this match describing the level its server is loading."""
     from ..blaze.gamemanager import notify_attributes, sessions_of
     short = level.rsplit("/", 1)[-1]
@@ -612,5 +850,11 @@ def _follow_level(world, game, level: str, mode: str):
         game.mode = mode
         update["mode"] = mode
     game.attributes.update(update)
+    before = world.matches.live.get(game.game_id)
+    world.matches.seen(game)
+    # the same map again, with other rules maybe, is another match too
+    if posted and before and \
+            world.matches.live.get(game.game_id) is before:
+        world.matches.started(game)
     for other in sessions_of(world, game):
         notify_attributes(other, game, update)

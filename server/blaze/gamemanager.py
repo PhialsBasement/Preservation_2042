@@ -27,6 +27,7 @@ from ..content.maps import map_factions, team_settings
 from ..model.game import Game, GameHost, GamePlayer, GameState, GameType
 from ..model.game import NetworkAddress, NetworkTopology, PlayerState
 from ..model.game import PlayerRemovedReason
+from ..model.picks import put_aside, rules_for
 
 GAME_MANAGER = Component.GAME_MANAGER
 
@@ -1145,9 +1146,71 @@ def _glacier_revisions(content) -> dict:
     return found
 
 
+def plain_mode(mode: str) -> str:
+    """Breakthrough0 as Breakthrough."""
+    return (mode or "").rstrip("0123456789")
+
+
+def match_entry(game: Game, mix, map_index: int) -> tuple:
+    """Where this match sits in its rotation, and what it plays.
+
+    An admin can pick a map the rotation has elsewhere, or not at all.
+    The client loads what it is told here while the server loads its
+    own, so the two have to agree or the player waits for a server
+    that is on another map.
+    """
+    entry = dict(mix.entry(map_index))
+    level = (game.level or "").rpartition("/")[2]
+    mode = plain_mode(game.mode)
+    if not level or (entry["map"].lower() == level.lower() and mode.lower()
+                     in ("", plain_mode(entry["mode"]).lower())):
+        return map_index, entry
+    found = rotation_index(mix, level, mode)
+    if found >= 0:
+        return found, dict(mix.entry(found))
+    # the map under another mode still shows its name and picture
+    near = rotation_index(mix, level, "")
+    entry |= {"map": level, "mode": mode,
+              "variant": _selfhost_mode({"mode": game.mode})}
+    return (near if near >= 0 else map_index), entry
+
+
+def playlist_for(content, mix, level: str, mode: str) -> tuple:
+    """A playlist holding this map and mode, and where it sits there.
+
+    The one the player queued for comes first, then one against the
+    same opponents, so a solo search stays a solo match. With none
+    that has the mode, its bigger sibling's or any entry with the map
+    will do, since the match then overrides what the entry says.
+    """
+    from .matchmaking import load_mix
+
+    def opponents(playlist: str) -> str:
+        # breakthroughpvehard is against hard bots, pvevp the usual mix
+        return playlist[playlist.find("pve"):] if "pve" in playlist else ""
+
+    wanted = opponents(mix.playlist().lower())
+    others = []
+    for record in content.list("mixes") if content is not None else []:
+        other = load_mix(content, record.identifier)
+        if (other is None or other.mix_id == mix.mix_id or not other.rotation
+                or other.name.startswith("PROD_Portal")):
+            continue
+        kind = opponents(other.playlist().lower())
+        if kind in (wanted, "pvevp", ""):
+            others.append((kind != wanted, not kind, len(others), other))
+    choices = [mix] + [entry[-1] for entry in sorted(others)]
+    for name in dict.fromkeys((mode, mode.removesuffix("Small"))):
+        for choice in choices:
+            index = rotation_index(choice, level, name)
+            if index >= 0:
+                return choice, index
+    return mix, max(rotation_index(mix, level, ""), 0)
+
+
 def _match_updates(session, game: Game, mix, map_index: int) -> list:
     """The attribute pushes EA sends while a match comes up."""
-    entry = mix.entry(map_index)
+    map_index, entry = match_entry(game, mix, map_index)
     factions = (map_factions(game_folder(session.world), entry["map"])
                 or mix.factions())
     updates = []
@@ -1369,7 +1432,20 @@ def assign_dedicated(session, host_session, game: Game, mix, map_index: int,
     and the server learns of it through NotifyGameReset. The player is
     then seated the same way as in any dedicated match.
     """
-    apply_reset(session, host_session, game, mix, map_index)
+    queued, chosen = mix.mix_id, None
+    if game.picks.next_match and not _glacier() and \
+            not (session.world.selfhost or {}).get("pin_reset"):
+        level, mode = game.picks.next_match
+        game.picks.next_match = ()
+        mix, map_index = playlist_for(session.content, mix, level, mode)
+        chosen = dict(mix.entry(map_index))
+        if chosen["mode"].lower() != mode.lower():
+            chosen |= {"mode": mode, "variant": ""}
+        chosen["map"] = level
+        print(f"  an admin picked {level} {mode}")
+    apply_reset(session, host_session, game, mix, map_index, chosen)
+    # others who queue the way this player did come to this match too
+    game.queued_mix = queued
     # the player is seated once the server reports initGameComplete
     game.pending_seats.append((session, party_id, match_session, mix,
                                map_index))
@@ -1399,6 +1475,7 @@ def apply_reset(session, host_session, game: Game, mix, map_index: int,
     game.name = f"{entry['mode'].upper()} - #{game_number(session)}"
     game.level = entry["map"]
     game.mode = entry["mode"]
+    game.queued_mix = mix.mix_id
     game.template = MATCH_TEMPLATE
     game.topology = NetworkTopology.CLIENT_SERVER_DEDICATED
     game.dedicated = True
@@ -1565,6 +1642,8 @@ def write_reset_recipe(world, game: Game) -> bool:
     alternative is dropping the player's Blaze connection for a
     problem that is ours and not theirs.
     """
+    # whatever the last match had is over
+    game.rules = None
     folder = game_folder(world)
     if folder is None:
         print("  RESET RECIPE NOT WRITTEN: no game folder named, "
@@ -1624,9 +1703,22 @@ def own_arena(world, game: Game, teams=None) -> tuple:
     its own rules on both sides. A match whose mode was pinned or
     named by an admin has left its playlist, so only the mode counts.
     """
+    for name in own_arena_names(world, game):
+        arena = read_arena(name, teams)
+        if arena:
+            arena, name, game.rules = changed_arena(
+                arena, name, getattr(game, "level", ""),
+                rules_for(world, game))
+            return arena, name
+    return "", ""
+
+
+def own_arena_names(world, game: Game) -> list:
+    """The files a match's Arena may come from, best first."""
     from .matchmaking import load_mix
     mode = (game.mode or "").lower()
-    names = [mode]
+    # the same two a game server tries when its mode is changed
+    names = [f"{mode}pvevp", mode] if mode else []
     mix = load_mix(getattr(world, "content", None),
                    game.attributes.get("mixId", ""))
     if mix and mode in {entry["mode"].lower() for entry in mix.rotation}:
@@ -1634,11 +1726,52 @@ def own_arena(world, game: Game, teams=None) -> tuple:
         # so their own name is what tells them apart
         own = "_".join(mix.name.lower().split())
         names = [mix.playlist().lower(), own, mode]
-    for name in filter(None, names):
-        arena = read_arena(name, teams)
-        if arena:
-            return arena, name
-    return "", ""
+    return [name for name in names if name]
+
+
+def full_team(world, game, mode: str = "") -> int:
+    """How many bots fill a team in this match, or 0 for the game
+    server's own guess, when the mode has no Arena.
+
+    The server only knows its modes as they are without one, where
+    Breakthrough has 30 a side. The Arena makes that 64. Two seats a
+    team are left for players.
+    """
+    mode = plain_mode(mode).lower()
+    names = [f"{mode}pvevp", mode] if mode else []
+    if game is not None and mode in ("", plain_mode(game.mode).lower()):
+        names = own_arena_names(world, game) + names
+    for name in names:
+        try:
+            raw = arenas.named(name)
+        except arenas.ArenaError:
+            continue
+        if raw:
+            return max(1, arenas.team_size(raw, name) - 2)
+    return 0
+
+
+def changed_arena(arena: str, name: str, level: str, wanted: dict) -> tuple:
+    """That Arena with what an admin wanted on top, which is players
+    against bots and the presets; its name; and the rules it has now."""
+    from ..panel import rules
+    versus, presets = wanted["versus"], wanted["presets"]
+    if versus is None and not presets:
+        return arena, name, wanted
+    raw, plain = bytes.fromhex(arena), name
+    try:
+        if versus:
+            raw = arenas.versus(raw, **versus, mode=name)
+            name += (f", players on team {versus['side']} against "
+                     f"{versus['bots'] or 'a full team of'} bots")
+        changes = rules.settings(presets, level, versus)
+        if changes:
+            raw = arenas.adjust(raw, changes)
+            name += f", with {' '.join(presets)}"
+    except arenas.ArenaError as error:
+        print(f"  ARENA LEFT AS IT WAS: {error}", flush=True)
+        return arena, plain, {"versus": None, "presets": []}
+    return raw.hex(), name, wanted
 
 
 def client_arena(teams=None) -> str:
@@ -1656,7 +1789,8 @@ def assign_seat(game: Game, player: GamePlayer) -> None:
 
     The host keys its connection entry and tunnel key by the slot,
     so two players sharing one overwrite each other's link. The team
-    is chosen once, because the game says Blaze assigns them.
+    is chosen once, because the game says Blaze assigns them. A match
+    of players against bots has them all on one side.
     """
     if not player.link_slot:
         player.link_slot = game.free_connection_slot()
@@ -1665,7 +1799,11 @@ def assign_seat(game: Game, player: GamePlayer) -> None:
         for other in game.players:
             if other is not player and 0 <= other.team < len(counts):
                 counts[other.team] += 1
-        player.team = counts.index(min(counts))
+        versus = (game.rules or {}).get("versus")
+        asked = game.picks.sides.get(player.blaze_id)
+        player.team = (asked - 1 if asked else
+                       versus["side"] - 1 if versus
+                       else counts.index(min(counts)))
         player.team_assigned = True
 
 
@@ -1714,6 +1852,7 @@ def seat_player(player_session, host_session, game: Game, party_id: int,
     player.late_join = late
     game.add_player(player)
     assign_seat(game, player)
+    player_session.world.matches.seated(game)
     print(f"  seating {player.name!r} on {game.game_id} in slot "
           f"{player.link_slot} team {player.team} through matchmaking "
           f"{match_session}")
@@ -1823,6 +1962,10 @@ def join_live(session, host_session, game: Game, mix, party_id: int,
     if not has_room(game):
         print(f"  game {game.game_id} is full: {game.seats_taken()} seat(s)")
         return False
+    if game.attributes.get("mixId", mix.mix_id) != mix.mix_id:
+        # an admin's pick moved the match to another playlist
+        from .matchmaking import load_mix
+        mix = load_mix(session.content, game.attributes["mixId"]) or mix
     index = int(game.attributes.get("currentMapIndex", 0) or 0)
     if game.state == GameState.INITIALIZING:
         game.pending_seats.append((session, party_id, match_session,
@@ -1907,6 +2050,8 @@ def remove_from_game(session, game, player_id: int,
             continue
         told.add(id(other))
         other.notify(GAME_MANAGER, PLAYER_REMOVED, removed)
+    forget_membership(session.world, game, player_id)
+    session.world.matches.seated(game)
     # a dedicated game outlives its match: it is finished and parked
     # rather than destroyed, so the pool can hand it out again
     if game.dedicated:
@@ -1914,8 +2059,59 @@ def remove_from_game(session, game, player_id: int,
         return False
     if game.players or game.is_group:
         return False
+    session.world.matches.ended(game, "left")
     session.world.games.pop(game_id, None)
     return True
+
+
+def forget_membership(world, game: Game, player_id: int) -> None:
+    """Let a player who left come back as if for the first time.
+
+    A pooled server keeps its game id from one match to the next. A
+    player still counted as a member there was told of the next match
+    before it was seated, and got no squad in it, so a new side never
+    reached the client.
+    """
+    if world is None:
+        return
+    left = [game]
+    if game.is_group is False:
+        for squad in list(world.games.values()):
+            if (squad.is_group and squad.template == "squad"
+                    and squad.attributes.get("currentGameId")
+                    == str(game.game_id)):
+                squad.players = [player for player in squad.players
+                                 if player.blaze_id != player_id]
+                left.append(squad)
+                if not squad.players:
+                    world.games.pop(squad.game_id, None)
+    session = _session_of(world, player_id)
+    for entry in left if session is not None else ():
+        if membership(entry) in session.memberships:
+            session.memberships.remove(membership(entry))
+
+
+def changed_team(world, game: Game, player_id: int, side: int) -> None:
+    """Follow a player the game server moved to the other team.
+
+    Only the count is kept right, for whoever joins next. The player's
+    own game already knows, and a squad here is no more than a shared
+    voice channel, so it goes along once all of it is on that team.
+    """
+    teams = {player.blaze_id: player.team for player in game.players}
+    for player in game.players:
+        if player.blaze_id == player_id:
+            player.team = teams[player_id] = side - 1
+    world.matches.seated(game)
+    for squad in list(world.games.values()):
+        if (squad.is_group and squad.template == "squad"
+                and squad.attributes.get("currentGameId")
+                == str(game.game_id)
+                and any(player.blaze_id == player_id
+                        for player in squad.players)
+                and all(teams.get(player.blaze_id) == side - 1
+                        for player in squad.players)):
+            squad.attributes["team"] = str(side)
 
 
 PROXY_PREFIX = "proxy-"
@@ -1943,6 +2139,7 @@ def finish_dedicated(session, game: Game) -> bool:
     host = dedicated_host(session.world, game)
     if host is None or human_players(game):
         return False
+    session.world.matches.ended(game, "left")
     game.players = []
     game.pending_seats = []
     for state in (GameState.POST_GAME, GameState.RESETABLE):
@@ -2033,6 +2230,7 @@ def finish_dedicated_for(world, game: Game) -> None:
     """finish_dedicated when no player session is to hand."""
     host = dedicated_host(world, game)
     if host is not None and human_players(game) == []:
+        world.matches.ended(game, "left")
         game.players = []
         game.pending_seats = []
         for state in (GameState.POST_GAME, GameState.RESETABLE):
@@ -2053,6 +2251,7 @@ def release_seats(world, game: Game, why: str) -> None:
     if world is None:
         return
     key = membership(game)
+    world.matches.ended(game, "server")
     seated = [(player.blaze_id, player.name) for player in human_players(game)]
     waiting, game.pending_seats = game.pending_seats, []
     game.players = []
@@ -2088,6 +2287,7 @@ def release_seats(world, game: Game, why: str) -> None:
         notify_matchmaking_finished(player_session, match_session,
                                     GAME_SETUP_FAILED, game.game_id)
         player_session.matchmaking = None
+    put_aside(world, game)
     world.dedicated_servers.pop(game.game_id, None)
 
 

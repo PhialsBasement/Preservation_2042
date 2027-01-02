@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 from ..paths import default_game_dir
+from .matches import MatchLog
+from .picks import NO_RULES
 
 DEFAULT_PROBE_PORT = 4001
 DEFAULT_PACKET_SIZE = 512
@@ -113,6 +115,8 @@ class World:
     user_settings: dict = field(default_factory=dict)
     # finished game reports, newest last
     game_reports: list = field(default_factory=list)
+    # every match played here, and what each player did in it
+    matches: object = field(default_factory=MatchLog)
     # where Blaze itself listens, handed out by the redirector
     blaze_host: str = "127.0.0.1"
     blaze_port: int = 10040
@@ -139,6 +143,13 @@ class World:
     # Arena hex every reset writes, whatever the mode. with
     # none, the mode's own file in data/arena is used
     pinned_arena: str = ""
+    # the rules of every server without its own, see model/picks.py
+    defaults: dict = field(default_factory=lambda: dict(NO_RULES))
+    # the picks of servers that are away, by where they listen
+    picks_left: dict = field(default_factory=dict)
+    # the match that an admin is loading a map in, and that map. the
+    # game server asks for the rules while it is being told
+    loading: tuple = (None, "")
     # dedicated server games by id, each with the session hosting it
     dedicated_servers: dict = field(default_factory=dict)
     next_server_index: int = 0
@@ -199,7 +210,8 @@ class World:
             game = self.games.get(game_id)
             if game is None or host not in self.sessions:
                 continue
-            if not mix_id or game.attributes.get("mixId") != mix_id:
+            if not mix_id or mix_id not in (game.attributes.get("mixId"),
+                                            game.queued_mix):
                 continue
             if game.state in open_states:
                 return game, host

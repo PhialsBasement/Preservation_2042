@@ -285,6 +285,63 @@ python3 -m tools.build_arena --decode HEX    captured bytes as text
 An Arena replaces the one before it, so it has to carry every setting the match
 needs. The format is described in `server/content/arena.py`.
 
+## Use the web panel
+
+![The panel in a browser: tickets, bots and players of both teams, and the rule sets of the picked server](docs/panel.jpg)
+
+The backend serves a panel for a browser on a PC or a phone, at
+`http://localhost:8042`. It shows the match as it is right now, and does what
+the admin commands do: maps, bots, tickets, kicks and bans, and a console for
+the rest. How many tickets are left shows with a game server whose admin port
+knows `score`.
+
+One backend can have several game servers, so the panel has two sections.
+**This server** is about the one you picked, and what you change there touches
+no other:
+
+- **Map.** Load one now, or pick the map and mode of the next match before
+  anybody joins.
+- **Players.** Move somebody to the other team in the middle of a match. A side
+  you pick is kept in later matches on that server.
+- **Players against bots, and rule sets.** Everybody on one side and a full team
+  of bots on the other, or fewer, and ready made rules such as Hardcore.
+
+**Global** is for all of them:
+
+- **Defaults.** Players against bots and the rule sets once more. A server uses
+  these until it has a setting of its own. The panel says which of the two it
+  is, and has a button for going back to the default.
+- **Rules files.** An editor for the files in `data/arena`. Edits are kept with
+  the careers, so an update leaves them alone.
+- **Matches.** Every match played here: the map, how long it took, who won, the
+  tickets from start to end, and each player's experience and numbers. The last
+  300 are kept.
+- **Profiles.** What a player has done so far, and buttons to unlock everything,
+  set the level, repair, reset, restore or delete. Every change keeps a copy of
+  the profile first.
+- **Bans**, on one server or on all.
+
+A match keeps the rules it was started with. A change counts from the next one,
+or once you reload the map. Defaults and a server's own settings last until the
+backend stops, also when the game server restarts in between.
+
+The console and RCON do the same. A server goes by its name or match id here,
+and can be left out when there is only one or you used `select`:
+
+```
+versus kin-server-blaze 1 full 2    players on team 1 there, a full team of bots
+versus kin-server-blaze default     back to the global setting
+versus global off                   the setting of every server without its own
+presets global hardcore storm       rule sets, in the same way
+nextmatch kin-server-blaze MP_Orbital Rush
+team kin-server-blaze Nick 2        for later. in a match, `team Nick 2` will do
+```
+
+Without a password it only answers on the machine the backend runs on. To open
+it from a phone or another PC, set one with `--panel-password` or
+`BF2042_PANEL_PASSWORD`. It travels over plain HTTP, so keep the port off the
+internet all the same. `--panel-port 0` turns the panel off.
+
 ## Mod the game
 
 ![A soldier in a wingsuit gliding over the bay of a city by the sea, on a map made from scratch](docs/own-map.jpg)
@@ -444,6 +501,8 @@ python3 -m tools.verify_dedicated   the dedicated server lifecycle
 python3 -m tools.verify_grpc <cap>  47 captured calls, byte exact
 python3 -m tools.verify_records     the preserved content archive
 python3 -m tools.verify_arenas      the match Arena files
+python3 -m tools.verify_sides       changing sides, and players against bots
+python3 -m tools.verify_panel       the web panel
 ```
 
 `roundtrip`, `verify_gamemanager`, `verify_login`, `verify_party` and a few

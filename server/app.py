@@ -23,6 +23,7 @@ from . import fire2
 from . import rtm
 from . import title as titles
 from . import tokens
+from .admin.sides import SideKeeper
 from .blaze import registry as _registry  # noqa: F401  (registers handlers)
 from .blaze import commands
 from .blaze.session import BlazeSession, dispatcher
@@ -36,6 +37,8 @@ from .http1 import ServiceConfig, build_router
 from .http2 import Http2Connection, PREFACE
 from .model import (Account, CareerStore, Persona, PlayerDirectory,
                     Session, World)
+from .model.matches import MatchLog
+from .model.picks import rules_for
 from .tdf import Schema
 
 HTTPS_PORT = 443
@@ -130,6 +133,9 @@ class ServerConfig:
     bans_path: Path = None
     rcon_port: int = 0
     rcon_password: str = ""
+    # the web panel. no port leaves it off
+    panel_port: int = 0
+    panel_password: str = ""
     quiet: bool = False
 
 
@@ -244,6 +250,7 @@ class GameServices:
                 print("careers: not kept, the recorded career is a control")
             return
         self.world.careers = CareerStore(folder)
+        self.world.matches = MatchLog(Path(folder).parent / "matches.json")
         if not self.config.quiet:
             print(f"careers kept in {self.world.careers.path}")
 
@@ -288,6 +295,7 @@ class GameServices:
             time.sleep(SAVE_SECONDS)
             try:
                 self.save_careers()
+                self.world.matches.save()
             except RuntimeError as error:
                 print(f"  career changed while saving, retrying "
                       f"in {SAVE_SECONDS}s: {error}")
@@ -338,6 +346,8 @@ class GameServices:
                       f"{self.title.qos_port} for "
                       f"{len(self.world.ping_sites)} ping site(s)")
         self._start_rcon()
+        self._start_panel()
+        SideKeeper(self.world).start()
         if self.world.careers is not None:
             keeper = threading.Thread(target=self._autosave, daemon=True)
             keeper.start()
@@ -355,6 +365,28 @@ class GameServices:
                  else "loopback only, no password set")
         print(f"rcon: :{self.config.rcon_port}, {guard}")
 
+    def _start_panel(self):
+        """Serve the web panel, when a port was asked for."""
+        if not self.config.panel_port:
+            return
+        from .panel import PanelService
+        kept = self.config.careers_path or self.config.players_path
+        self.panel = PanelService(
+            self.world, self.config.panel_password,
+            Path(kept).parent if kept else None)
+        try:
+            self.panel.start(self.config.host, self.config.panel_port)
+        except OSError as error:
+            # the game matters more than the page about it
+            print(f"panel: not started on :{self.config.panel_port}, "
+                  f"{error}")
+            return
+        if self.config.panel_password:
+            where, guard = self.config.service.blaze_host, "password required"
+        else:
+            where, guard = "localhost", "loopback only, no password set"
+        print(f"panel: http://{where}:{self.config.panel_port}, {guard}")
+
     def serve_forever(self):
         self.start()
         try:
@@ -368,6 +400,7 @@ class GameServices:
             for kind in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(kind, signal.SIG_IGN)
             self.save_careers()
+            self.world.matches.save()
 
     def listen(self, port: int, handler, tls=True):
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -996,7 +1029,12 @@ class GameServices:
         word = parts[0].lower() if parts else ""
         name = parts[1] if len(parts) > 1 else ""
         if word == "arena":
-            conn.sendall(self._arena_reply(name, address[0]))
+            # arena <name> [port <n> [spare]]
+            port = parts[3] if parts[2:3] == ["port"] and \
+                len(parts) > 3 else ""
+            conn.sendall(self._arena_reply(
+                name, address[0], int(port) if port.isdecimal() else 0,
+                parts[4:] == ["spare"]))
             return
         if word != "identity" or name == "":
             conn.sendall(b"usage: identity <name> [port <n>]\n")
@@ -1016,23 +1054,64 @@ class GameServices:
               f"{f' role {role}' if role else ''}", flush=True)
         conn.sendall(f"claimed {name}\n".encode("utf-8"))
 
-    def _arena_reply(self, name: str, host: str) -> bytes:
+    def _asking(self, host: str, port: int):
+        """The match of the game server that asks for an Arena, or None.
+
+        It says which game port it has, as several can run on one
+        machine. A DLL from before that does not, and then it is the
+        one being told to load a map, or the only one there.
+        """
+        from .admin.commands import servers
+        from .admin.host import nearest
+        here = nearest(host)
+        found = [(game, session.host_address().external_port)
+                 for game, session in servers(self.world)
+                 if nearest(session.peer[0]) == here]
+        games = [game for game, its in found if port and its == port] or \
+            [game for game, _ in found]
+        told = self.world.loading[0]
+        if told is not None and (told in games or not games):
+            return told
+        return games[0] if len(games) == 1 else None
+
+    def _arena_reply(self, name: str, host: str, port: int = 0,
+                     spare: bool = False) -> bytes:
         """One Arena for a server whose admin changed the mode.
 
         No match stands behind such a change, so the server asks for
         the new mode's Arena by name. The name is a plain word: it
         arrives over the network and ends up in a file name. A file
         with a mistake in it gets an answer the server refuses, so
-        the running match is left as it is.
+        the running match is left as it is. What an admin picked for
+        that server goes on top, and is what its match is started with.
+        A spare is for the players only, in a mode that has no Arena,
+        so nobody's picks are in it.
         """
+        from .admin.commands import server_key
+        from .blaze.gamemanager import changed_arena, game_folder
         from .content import arena
+        from .content.maps import team_settings
         plain = name.isascii() and name.replace("_", "").isalnum()
+        game = self._asking(host, port)
+        # the map an admin is about to load keeps its own factions
+        level = self.world.loading[1]
         try:
-            found = arena.named(name.lower()) if plain else b""
+            found = arena.named(name.lower(), team_settings(
+                game_folder(self.world), level)) if plain else b""
+            started = None
+            if found and not spare:
+                changed, _, started = changed_arena(
+                    found.hex(), name, level, rules_for(self.world, game))
+                found = bytes.fromhex(changed)
+            # with nothing to send the running match may well go on
+            if found and game is not None:
+                game.rules = started
         except arena.ArenaError as error:
             print(f"  ARENA NOT USED: {error}", flush=True)
             return b"broken\n"
-        print(f"  arena {name!r} asked for by {host}: "
+        who = server_key(self.world, game) or \
+            f"{host}, which has no match here"
+        print(f"  arena {name!r} asked for by {who}: "
               f"{'sent' if found else 'none'}", flush=True)
         return f"arena {found.hex()}\n".encode() if found else b"none\n"
 

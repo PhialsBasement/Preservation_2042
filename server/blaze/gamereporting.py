@@ -54,6 +54,7 @@ def _record(session, request, final: bool, online: bool = True):
     won = results.get(session.state.blaze_id, False)
     credited = 0
     if final:
+        world.matches.decided(results)
         # the dedicated server reports for everybody who played, so
         # each named player is credited on their own career
         for blaze_id, player_won in results.items():

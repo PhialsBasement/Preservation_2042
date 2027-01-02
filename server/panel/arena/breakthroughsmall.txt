@@ -1,0 +1,18 @@
+# Breakthrough, 32 a side
+XpCapValue = 10000
+Spawnbalancing_AIToHumanRatio = 64
+Spawnbalancing_Enable = true
+SpawnBalancing_MaxHumanCount = 64
+BTs_Lobby_PlayersRequiredToStartTimer = 1
+BTs_Lobby_PlayersRequiredToSpeedUpTimer = 42
+BTs_Lobby_FillingUpServer_WaitTime = 60
+BT_Lobby_PlayersRequiredToStartTimer = 1
+BT_Lobby_FillingUpServer_WaitTime = 60
+BT_Lobby_PlayersRequiredToSpeedUpTimer = 42
+BTs_Lobby_MaxPlayers = 64
+BT_Lobby_MaxPlayers = 64
+FactionID_PerTeam = 0, 1: 753847964, 2: -1345154873
+IsPlayerExperience = false
+MaxPlayerCount_PerTeam = 32
+SpawnBalancing_Warfare_MaxBackfillAICount = 64
+DiceAI_AllowMixedSquads = true

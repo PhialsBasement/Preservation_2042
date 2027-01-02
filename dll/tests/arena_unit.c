@@ -148,8 +148,10 @@ static void WriteServerFile(const char *level, const char *hex) {
 }
 
 /* the backend, holding four Arenas, or away */
-static int g_backendAway;
-static int ArenaFetch(const char *name, uint8_t *out, uint32_t max) {
+static int g_backendAway, g_spare;
+static int ArenaFetch(const char *name, int spare, uint8_t *out,
+                      uint32_t max) {
+    g_spare = spare;
     static const struct { const char *name; uint8_t first; int len; } HELD[] = {
         {"breakthroughpvevp", 9, 5}, {"breakthrough", 8, 3},
         {"conquest", 1, 2}, {"conquestsmall", 3, 2},
@@ -182,7 +184,7 @@ static void LevelCommand(const char *hex) {
     g_data[4000] = 555;
     Check(ArenaChoose("Conquest0", 0, "", used, sizeof used) &&
           !strcmp(used, "conquest") && g_srvArenaLen == 2 &&
-          g_sendArenaLen == 2, "new mode: its own Arena, players too");
+          g_sendArenaLen == 2 && !g_spare, "new mode: its own Arena, players too");
     ArenaServerPrepare("Lvl/B", "GameMode=Conquest0");
     Check(g_data[4000] == 7, "the last Arena's leftovers are cleared");
 
@@ -200,7 +202,7 @@ static void LevelCommand(const char *hex) {
           "no backend: the same mode still works");
     g_backendAway = 0;
     Check(ArenaChoose("Onslaught0", 0, "", used, sizeof used) &&
-          !g_srvArenaLen && g_sendArenaLen == 3,
+          !g_srvArenaLen && g_sendArenaLen == 3 && g_spare,
           "no Arena for the mode: server defaults, players still get one");
     ArenaServerPrepare("Lvl/B", "GameMode=Onslaught0");
     Check(!g_srvArenaOn, "and the server is back to defaults");

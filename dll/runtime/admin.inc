@@ -127,6 +127,102 @@ static void AdminPlayers(Resp *r) {
             roster.total, roster.humans, roster.bots);
 }
 
+/* the engine's own change of team, which every new bot goes
+   through: the number, the body, everybody listening, and the copy
+   the clients are sent. writing the number alone leaves a player's
+   own game on the old side with nowhere left to deploy. it runs in
+   the server's context, switched to the way proxy players do it */
+#define RVA_SET_TEAM     0x25d1db0
+#define RVA_CONTEXT_SET  0x22aea20
+#define ENGINE_CONTEXT   0x8
+#define PLAYER_BODY      0xd0
+#define PLAYER_TEAM_SENT 0x18c
+
+typedef void (*SetTeamFn)(uint64_t player, int team);
+typedef uint64_t (*ContextFn)(uint64_t context);
+
+static int g_adminTeam, g_adminTeamWas, g_adminTeamNow, g_adminTeamUp;
+
+/* another build has something else at these addresses, and calling
+   that would take the server down */
+static int SetTeamKnown(void) {
+    static const uint8_t set[] = {
+        0x48, 0x89, 0x5c, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20,
+        0x41, 0x56, 0x48, 0x83, 0xec, 0x60, 0x44, 0x8b, 0x71, 0x68};
+    static const uint8_t context[] = {
+        0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x30};
+    const uint8_t *at = (const uint8_t *)ImgAddr(RVA_SET_TEAM);
+    const uint8_t *ctx = (const uint8_t *)ImgAddr(RVA_CONTEXT_SET);
+    if (!CanRead(at, 5) || at[0] != 0xe9) return 0;
+    int32_t away;
+    memcpy(&away, at + 1, sizeof away);
+    at += 5 + (int64_t)away;
+    return CanRead(at, sizeof set) && !memcmp(at, set, sizeof set) &&
+           CanRead(ctx, sizeof context) &&
+           !memcmp(ctx, context, sizeof context);
+}
+
+/* runs on the game thread: move whoever the name picks out */
+static void AdminTeamJob(void) {
+    g_adminCount = 0;
+    uint64_t engine = *(uint64_t *)ImgAddr(RVA_SERVER_ENGINE);
+    uint64_t pm = ServerPlayerMgr();
+    if (!pm || !CanRead((void *)pm, 0x780)) return;
+    uint64_t slots = *(uint64_t *)(pm + PM_SLOTS);
+    int max = *(int32_t *)(pm + PM_MAXPLAYERS);
+    if (!slots || max <= 0 || max > 256) return;
+    if (!CanRead((void *)slots, (size_t)max * 8)) return;
+    for (int i = 0; i < max; i++) {
+        uint64_t p = *(uint64_t *)(slots + (uint64_t)i * 8);
+        if (!p || !CanRead((void *)p, 0x200)) continue;
+        if (!NameMatches((const char *)(p + PLAYER_NAME), g_adminArg))
+            continue;
+        uint64_t body = *(uint64_t *)(p + PLAYER_BODY);
+        g_adminTeamUp = body && CanRead((void *)body, 8) &&
+                        *(uint64_t *)body;
+        g_adminTeamWas = *(int32_t *)(p + PLAYER_TEAM);
+        uint64_t before = ((ContextFn)ImgAddr(RVA_CONTEXT_SET))(
+            engine + ENGINE_CONTEXT);
+        ((SetTeamFn)ImgAddr(RVA_SET_TEAM))(p, g_adminTeam);
+        ((ContextFn)ImgAddr(RVA_CONTEXT_SET))(before);
+        g_adminTeamNow = *(int32_t *)(p + PLAYER_TEAM);
+        g_adminCount = 1;
+        PLog("admin team %s %d -> %d, sent %d, %s", g_adminArg,
+             g_adminTeamWas, g_adminTeamNow,
+             *(int32_t *)(p + PLAYER_TEAM_SENT),
+             g_adminTeamUp ? "alive" : "not deployed");
+        return;
+    }
+}
+
+/* team <player> <1|2>: the name may hold spaces, the team is last */
+static void AdminTeam(Resp *r, const char *arg) {
+    char who[sizeof g_adminArg];
+    lstrcpynA(who, arg, sizeof who);
+    size_t end = strlen(who);
+    while (end && who[end - 1] == ' ') who[--end] = 0;
+    int team = end > 2 && who[end - 2] == ' ' ? who[end - 1] - '0' : 0;
+    if (team != 1 && team != 2) {
+        RAppend(r, "usage: team <player> <1|2>\n");
+        return;
+    }
+    end -= 1;
+    while (end && who[end - 1] == ' ') end--;
+    who[end] = 0;
+    if (!ServerPlayerMgr()) { RAppend(r, "no server running\n"); return; }
+    if (!SetTeamKnown()) {
+        RAppend(r, "this build of the game changes teams some other way\n");
+        return;
+    }
+    lstrcpynA(g_adminArg, who, sizeof g_adminArg);
+    g_adminTeam = team;
+    if (!RunOnGameThread(r, AdminTeamJob, 8000)) return;
+    if (!g_adminCount) RAppend(r, "no player named %s\n", who);
+    else RAppend(r, "%s was on team %d, now on team %d, %s\n", who,
+                 g_adminTeamWas, g_adminTeamNow,
+                 g_adminTeamUp ? "alive" : "not deployed");
+}
+
 static void AdminMinPlayers(Resp *r, const char *arg) {
     uint64_t obj = ServerSettingsObj();
     if (!obj) { RAppend(r, "no server settings yet\n"); return; }
@@ -467,6 +563,7 @@ static void AdminDispatch(const char *line, Resp *r) {
     while (*arg == ' ') arg++;
     if (!strncmp(line, "kick", verb) && verb == 4) AdminKick(r, arg);
     else if (!strncmp(line, "players", verb) && verb == 7) AdminPlayers(r);
+    else if (!strncmp(line, "team", verb) && verb == 4) AdminTeam(r, arg);
     else if (!strncmp(line, "minplayers", verb) && verb == 10)
         AdminMinPlayers(r, arg);
     else if (!strncmp(line, "info", verb) && verb == 4) AdminInfo(r);
@@ -483,7 +580,8 @@ static void AdminDispatch(const char *line, Resp *r) {
     else if (!strncmp(line, "register", verb) && verb == 8)
         AdminRegister(r);
     else if (!strncmp(line, "help", verb) && verb == 4)
-        RAppend(r, "kick <player>\nplayers\nminplayers [n]\n"
+        RAppend(r, "kick <player>\nteam <player> <1|2>\nplayers\n"
+                   "minplayers [n]\n"
                    "bots [count|fill|off]\nlevel <map> [mode] [arena]\nrestart\n"
                    "shutdown [now]\ninfo\nscore [<1|2> <left>]\nproxyadd [n]\nproxykick\n"
                    "Class.Field [value]   any registered setting\n");

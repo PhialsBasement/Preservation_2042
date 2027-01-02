@@ -210,10 +210,18 @@ server tick. The runtime DLL creates the match server from that tick.
 each core it takes, and moves the player's game to the rest. It limits where
 the engine's workers run. The engine still makes as many as before.
 
+`team <player> <1|2>` on the admin port moves a player, or a bot, to the other
+team in the middle of a match. It calls the engine's own `setTeam` (`1425D1DB0`)
+on the game thread and in the server's context, which is what every new bot goes
+through. Writing the number at `+0x68` of a player is not enough: the clients
+are sent a copy from `+0x18c`, so the player's own game stays on the old side
+and finds nowhere to deploy. A build with other code there refuses the command.
+
 `level <map> [mode] [arena]` on the admin port asks the backend for the new
 mode's Arena, applies it before the load, guards it during the load, and
 reports the load done once the new level is up. With the backend away, a new
-mode is refused and the match is left as it is.
+mode is refused and the match is left as it is. The question carries the game
+port, since servers on one machine can have different rules.
 
 `score` on the admin port says how many tickets each team has left of what it
 began with, and the seconds left in the round. A mode keeps its numbers in
@@ -247,6 +255,7 @@ python3 dll/tests/verify_exit_reason.py
 python3 dll/tests/verify_score.py
 python3 dll/tests/verify_thread_slots.py --image /path/to/BF2042_unwrapped.exe
 python3 dll/tests/verify_arena.py
+python3 dll/tests/verify_team.py
 ```
 
 ## Source layout
