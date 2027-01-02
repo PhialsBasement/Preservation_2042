@@ -22,6 +22,9 @@
 #define RVA_TYPE_STRING    0x5fe55e0
 #define RVA_TYPE_ARRAY     0x5f7fd20
 #define RVA_TYPE_ENUM      0x5f7cde8
+#define RVA_TYPE_TEAM      0x5f4c238  /* a whole number */
+#define RVA_TYPE_PLAYER    0x5f54b60  /* a handle that outlives them */
+#define MB_HANDLE_OFFSET   8          /* where in a player it points */
 
 #define MB_STORE_SIZE      0x40
 #define MB_ENGINE_DATA     0x18
@@ -74,6 +77,12 @@ typedef uint64_t (*MbEventFn)(uint64_t self, uint64_t event);
    points at is trusted from there on */
 static uint64_t MbRead(uint64_t at) {
     return at ? *(uint64_t *)at : 0;
+}
+
+/* the player that a script's value stands for, or 0 when they have left */
+static uint64_t MbPlayer(const MbAny *player) {
+    uint64_t inside = MbRead(MbRead(player->data));
+    return inside ? inside - MB_HANDLE_OFFSET : 0;
 }
 
 static int MbKnown(void) {

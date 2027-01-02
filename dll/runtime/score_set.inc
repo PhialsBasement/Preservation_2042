@@ -112,6 +112,7 @@ static int ScoreSetHook(void) {
     return g_scoreSetOn = 1;
 }
 
+#define SCORE_MOST 9999
 static int g_setTeam, g_setLeft, g_setWay;
 static const char *g_setSaid;
 
@@ -152,38 +153,46 @@ static void ScoreHold(ScoreHeld *held, uint64_t entity, int32_t now,
     ((SyncedSetFn)ImgAddr(RVA_SYNCED_INT_SET))(entity, held->last, 0);
 }
 
-/* runs on the game thread, in the server's context */
-static void ScoreSetJob(void) {
+/* on the game thread: one of two ways to give a team that many tickets.
+   returns what is wrong, or NULL. whether it did anything shows once the
+   game has counted again, which SCORE_SETTLES_MS is enough for */
+#define SCORE_SETTLES_MS 400
+static const char *ScoreSetTo(int team, int want, int way) {
     ScoreEntity left, lost;
-    int full = 0, team = g_setTeam;
+    int full = 0;
     uint64_t engine = *(uint64_t *)ImgAddr(RVA_SERVER_ENGINE);
-    g_setSaid = NULL;
-    if (!engine || !ScoreOfTeam(team, &left, &lost, &full)) {
-        g_setSaid = "that team has no tickets in this match";
-        return;
-    }
-    if (!ScoreSetHook()) {
-        g_setSaid = "this build of the game counts them some other way";
-        return;
-    }
+    if (!engine || !ScoreOfTeam(team, &left, &lost, &full))
+        return "that team has no tickets in this match";
+    if (!ScoreSetHook())
+        return "this build of the game counts them some other way";
     ScoreHeld *sum = &g_scoreHeld[HELD_LOST1 + team - 1];
     ScoreHeld *end = &g_scoreHeld[HELD_LEFT1 + team - 1];
     uint64_t was = ((ScoreContextFn)ImgAddr(RVA_SCORE_CONTEXT))(
         engine + SCORE_CONTEXT);
-    if (g_setWay == 0 && lost.at) {
+    if (way == 0 && lost.at) {
         /* one at a time: first the tickets as the game counts them */
         if (end->entity == left.at && end->off)
             ScoreHold(end, left.at, left.value.count, end->last, full);
         ScoreRead(left.at, &left);
         ScoreHold(sum, lost.at, lost.value.count,
-                  lost.value.count + left.value.count - g_setLeft, full);
+                  lost.value.count + left.value.count - want, full);
     } else {
         if (sum->entity && sum->entity == lost.at && sum->off)
             ScoreHold(sum, lost.at, lost.value.count, sum->last, full);
         ScoreRead(left.at, &left);
-        ScoreHold(end, left.at, left.value.count, g_setLeft, full);
+        ScoreHold(end, left.at, left.value.count, want, full);
     }
     ((ScoreContextFn)ImgAddr(RVA_SCORE_CONTEXT))(was);
+    return NULL;
+}
+
+static void ScoreSetJob(void) {
+    g_setSaid = ScoreSetTo(g_setTeam, g_setLeft, g_setWay);
+}
+
+/* somebody may die in the meantime */
+static int ScoreIsNear(int got, int want) {
+    return got <= want + 2 && got >= want - 25;
 }
 
 static void AdminScoreSet(Resp *r, const char *arg) {
@@ -191,7 +200,7 @@ static void AdminScoreSet(Resp *r, const char *arg) {
     int team = 0, want = -1, full = 0, got = 0;
     char more = 0;
     if (sscanf(arg, "%d %d %c", &team, &want, &more) != 2 || team < 1 ||
-        team > 2 || want < 0 || want > 9999) {
+        team > 2 || want < 0 || want > SCORE_MOST) {
         RAppend(r, "usage: score <1|2> <tickets left>\n");
         return;
     }
@@ -201,8 +210,7 @@ static void AdminScoreSet(Resp *r, const char *arg) {
     for (g_setWay = 0; g_setWay < 2; g_setWay++) {
         if (!RunOnGameThread(r, ScoreSetJob, 8000)) return;
         if (g_setSaid) { RAppend(r, "failed: %s\n", g_setSaid); return; }
-        /* somebody may die in the meantime */
-        Sleep(400);
+        Sleep(SCORE_SETTLES_MS);
         if (!ScoreOfTeam(team, &left, &lost, &full)) {
             RAppend(r, "team %d: the round is over\n", team);
             return;
@@ -210,7 +218,7 @@ static void AdminScoreSet(Resp *r, const char *arg) {
         got = left.value.count;
         PLog("score: team %d asked for %d, has %d, way %d", team, want, got,
              g_setWay + 1);
-        if (got <= want + 2 && got >= want - 25) break;
+        if (ScoreIsNear(got, want)) break;
     }
     if (g_setWay < 2)
         RAppend(r, "team %d: %d of %d\n", team, got > 0 ? got : 0, full);

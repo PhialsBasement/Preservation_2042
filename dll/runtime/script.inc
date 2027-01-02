@@ -144,6 +144,80 @@ static int ScriptCall(lua_State *L) {
     return 1;
 }
 
+/* ---- score, in modes that Portal knows nothing of ---- */
+
+#define PLAYER_SCORE_MOST 1000000
+
+typedef struct { int want, way; ULONGLONG check; } ScriptTickets;
+static ScriptTickets g_teamTickets[2];
+
+static int ScriptPlayerScore(lua_State *L, uint64_t player, int get) {
+    const char *name = PlayerScoreName();
+    if (!name) return ScriptCall(L);
+    int place = PlayerPlace(player);
+    uint64_t stats = place < 0 ? 0 : PlayerStats((uint32_t)place);
+    if (!stats) return luaL_error(L, "this player has no score yet");
+    if (get) {
+        lua_pushinteger(L, ((StatGetFn)ImgAddr(RVA_STAT_GET))(stats, name));
+        return 1;
+    }
+    lua_Number want = luaL_checknumber(L, 2);
+    if (!(want >= 0 && want <= PLAYER_SCORE_MOST))
+        return luaL_error(L, "a player can have a score of 0 to %d",
+                          PLAYER_SCORE_MOST);
+    PlayerSetStat((uint32_t)place, stats, name, (int32_t)want);
+    return 0;
+}
+
+static int ScriptTeamScore(lua_State *L, int team, int get) {
+    ScoreEntity left, lost;
+    int full;
+    if ((team != 1 && team != 2) || !ScoreOfTeam(team, &left, &lost, &full))
+        return ScriptCall(L);
+    if (get) {
+        lua_pushinteger(L, left.value.count);
+        return 1;
+    }
+    lua_Number asked = luaL_checknumber(L, 2);
+    if (!(asked >= 0 && asked <= SCORE_MOST))
+        return luaL_error(L, "a team can have 0 to %d tickets", SCORE_MOST);
+    int want = (int)asked;
+    const char *said = ScoreSetTo(team, want, 0);
+    if (said) return luaL_error(L, "%s", said);
+    g_teamTickets[team - 1] = (ScriptTickets){
+        want, 0, GetTickCount64() + SCORE_SETTLES_MS};
+    return 0;
+}
+
+/* GetGamemodeScore and SetGamemodeScore. Portal's modes keep a score of
+   their own for these, other modes have tickets and a scoreboard */
+static int ScriptScore(lua_State *L) {
+    const MbFunction *fn = lua_touserdata(L, lua_upvalueindex(1));
+    const MbAny *of = lua_type(L, 1) == LUA_TUSERDATA ? lua_touserdata(L, 1)
+                                                      : NULL;
+    if (of && of->type == ImgAddr(RVA_TYPE_TEAM))
+        return ScriptTeamScore(L, *(const int32_t *)of->data, fn->value);
+    if (of && of->type == ImgAddr(RVA_TYPE_PLAYER))
+        return ScriptPlayerScore(L, MbPlayer(of), fn->value);
+    return ScriptCall(L);
+}
+
+/* the first way does nothing in some modes, and then it is the second */
+static void ScriptSettleTickets(void) {
+    for (int team = 1; team <= 2; team++) {
+        ScriptTickets *set = &g_teamTickets[team - 1];
+        ScoreEntity left, lost;
+        int full;
+        if (!set->check || GetTickCount64() < set->check) continue;
+        set->check = 0;
+        if (!ScoreOfTeam(team, &left, &lost, &full) || set->way == 1 ||
+            ScoreIsNear(left.value.count, set->want)) continue;
+        set->way = 1;
+        set->check = GetTickCount64() + SCORE_SETTLES_MS;
+        ScoreSetTo(team, set->want, 1);
+    }
+}
+
 /* a table with every item of one of the game's enums */
 static void ScriptPushEnum(lua_State *L, uint64_t list) {
     uint64_t parts = MbRead(list + MB_ENUM_PARTS);
@@ -170,7 +244,8 @@ static int ScriptFind(lua_State *L) {
     if (MbFindFunction(g_luaEngine, name, &fn)) {
         *(MbFunction *)lua_newuserdata(L, sizeof fn) = fn;
         lua_pushstring(L, name);
-        lua_pushcclosure(L, ScriptCall, 2);
+        lua_pushcclosure(L, strstr(name, "GamemodeScore") ? ScriptScore
+                                                          : ScriptCall, 2);
         return 1;
     }
     uint64_t list = MbFind(MbList(g_luaEngine, MB_DATA_ENUMS), name, NULL);
@@ -340,6 +415,7 @@ static void ScriptClose(void) {
     if (!L) return;
     g_luaOrphan = MbEngine() != g_luaEngine;
     g_lua = NULL;
+    memset(g_teamTickets, 0, sizeof g_teamTickets);
     ScriptDropEvents(!g_luaOrphan);
     lua_close(L);
     g_luaOrphan = 0;
@@ -376,6 +452,7 @@ static void ScriptTick(void) {
         if (engine) ScriptStart();
     }
     if (!g_lua) return;
+    ScriptSettleTickets();
     if (g_toldNext == g_toldCount) ScriptCollectEvents();
     ScriptRun(SCRIPT_TICK, 0);
 }

@@ -246,6 +246,69 @@ static int Says(const char *line, const char *want) {
     return 0;
 }
 
+/* ---- a player's numbers of a match ---- */
+
+enum { PLACE = 2, PLAYER = 0x7000, PLAYER_NUMBERS = 0x8000 };
+
+static uint64_t StatsOf(uint64_t stats, uint32_t player) {
+    return stats && player == PLACE ? PLAYER_NUMBERS : 0;
+}
+
+static void PlayerOnServer(void) {
+    static uint64_t slots[3] = {0x6000, 0, PLAYER};
+    *(uint64_t **)((uint8_t *)g_pm + PM_SLOTS) = slots;
+    *(int32_t *)((uint8_t *)g_pm + PM_MAXPLAYERS) = 3;
+    uint64_t stats = Take(8), board = Take(0x100), owner = Take(0x40);
+    uint64_t of = (uint64_t)&StatsOf;
+    *(uint64_t *)stats = ImgAddr(RVA_STATS_VT);
+    *(uint64_t *)(board + STATS_BOARD_STATS) = stats;
+    *(uint64_t *)(owner + STATS_OWNER_BOARD) = board;
+    Put(RVA_STATS_VT + STATS_OF_PLAYER * 8, &of, 8);
+    Put(RVA_STATS_OWNER, &owner, 8);
+}
+
+/* a score that is set is what the game adds the next points to */
+static void TestGameCountsOnFromTheScore(void) {
+    enum { SCORE = 5005, OTHER = 7, PLAYERS = 3 };
+    static StatTotal totals[2] = {{.total = 15, .index = SCORE},
+                                  {.total = 40, .index = OTHER}};
+    static uint8_t rows[PLAYERS * TOTALS_ROW_SIZE];
+    *(StatTotals *)(rows + PLACE * TOTALS_ROW_SIZE) =
+        (StatTotals){totals, totals + 2};
+    PlayerSetTotal(PLACE, SCORE, 1);            /* no match runs */
+    assert(totals[0].total == 15);
+    uint64_t module = Take(0x200);
+    ((uint64_t *)(module + MODULE_TOTALS))[0] = (uint64_t)rows;
+    ((uint64_t *)(module + MODULE_TOTALS))[1] = (uint64_t)(rows + sizeof rows);
+    Put(RVA_STATS_MODULE, &module, 8);
+    PlayerSetTotal(PLACE, SCORE, 5000);
+    PlayerSetTotal(PLAYERS, SCORE, 9);          /* nobody is there */
+    PlayerSetTotal(PLACE, STAT_NONE, 9);
+    assert(totals[0].total == 5000 && totals[1].total == 40);
+}
+
+/* as the game hands players to scripts: a value, a handle, the player */
+static void TestPlayerOfAScript(void) {
+    uint64_t handle = PLAYER + MB_HANDLE_OFFSET, value = (uint64_t)&handle;
+    MbAny player = {.data = (uint64_t)&value};
+    assert(MbPlayer(&player) == PLAYER);
+    handle = 0;                                 /* they left */
+    assert(MbPlayer(&player) == 0);
+}
+
+static void TestPlayerScoreIsFound(void) {
+    assert(PlayerStats(PLACE) == 0);            /* no match runs */
+    PlayerOnServer();
+    assert(PlayerPlace(PLAYER) == PLACE);
+    assert(PlayerPlace(0x9000) == -1 && PlayerPlace(0) == -1);
+    assert(PlayerStats(PLACE) == PLAYER_NUMBERS);
+    assert(PlayerStats(PLACE + 1) == 0);
+    Conquest(1);
+    assert(!strcmp(PlayerScoreName(), "inround_scoreb_value_cq"));
+    Breakthrough();
+    assert(!strcmp(PlayerScoreName(), "inround_scoreb_value_bt"));
+}
+
 static int Left(int team) {
     return *(int32_t *)(g_left[team] + SYNCED_VALUE);
 }
@@ -347,6 +410,10 @@ int main(int argc, char **argv) {
     assert(Left(1) == 299 && Says("score 1 7", "team 1: 7 of 300\n"));
     Hand(g_tickets[1], 298);
     assert(Left(1) == 6);
+
+    TestPlayerScoreIsFound();
+    TestPlayerOfAScript();
+    TestGameCountsOnFromTheScore();
 
     g_stop = 1;
     WaitForSingleObject(game, 2000);

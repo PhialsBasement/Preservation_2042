@@ -10,6 +10,9 @@ const TELEPORT_SEEN_M = TELEPORT_UP_M / 2;
 const HURT = 40;
 const MAX_HEALTH = 250;
 const AMMO = 7;
+const TICKETS = 123;
+/** What a team may lose while the check waits. */
+const TICKETS_LOST = 10;
 
 const Is = mod.SoldierStateBool;
 const Has = mod.SoldierStateNumber;
@@ -59,6 +62,7 @@ const checks: Check[] = [
     { name: "SetPlayerKit", look: bot => mod.IsUsingKit(bot, mod.SoldierKits.Charlie), act: bot => mod.SetPlayerKit(bot, mod.SoldierKits.Charlie), worked: becomes(true) },
     { name: "EnableAllInputRestrictions", look: has(Has.Speed), act: bot => mod.EnableAllInputRestrictions(bot, true), worked: becomes(0) },
     { name: "SetGamemodeScore (player)", look: bot => mod.GetGamemodeScore(bot), act: bot => mod.SetGamemodeScore(bot, AMMO), worked: becomes(AMMO) },
+    { name: "SetGamemodeScore (team)", look: () => mod.GetGamemodeScore(mod.GetTeamId(1)), act: () => mod.SetGamemodeScore(mod.GetTeamId(1), TICKETS), worked: (_, after) => Number(after) <= TICKETS && Number(after) > TICKETS - TICKETS_LOST },
     { name: "SetTargetScore", look: () => mod.GetTargetScore(), act: () => mod.SetTargetScore(mod.GetTargetScore() + 1), worked: rises },
     { name: "SetCapturePointOwner", look: () => owner(flag()), act: () => mod.SetCapturePointOwner(flag(), mod.GetTeamId(2 - (owner(flag()) === 2 ? 1 : 0))), worked: changes },
     { name: "GetCapturePointPosition", look: () => mod.XComponentOf(mod.GetCapturePointPosition(flag())), act: () => undefined, worked: before => before !== 0 },
