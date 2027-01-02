@@ -129,10 +129,16 @@ static NTSTATUS NTAPI d_NtQueryFullAttributesFile(POBJECT_ATTRIBUTES what,
 
 typedef NTSTATUS (NTAPI *NtQueryDirectory_t)(HANDLE, HANDLE, PVOID, PVOID,
     PIO_STATUS_BLOCK, PVOID, ULONG, ULONG, BOOLEAN, PUNICODE_STRING, BOOLEAN);
+typedef NTSTATUS (NTAPI *NtQueryDirectoryEx_t)(HANDLE, HANDLE, PVOID, PVOID,
+    PIO_STATUS_BLOCK, PVOID, ULONG, ULONG, ULONG, PUNICODE_STRING);
 typedef NTSTATUS (NTAPI *NtQueryName_t)(HANDLE, ULONG, PVOID, ULONG, PULONG);
 
 static NtQueryDirectory_t g_realQueryDirectory;
+static NtQueryDirectoryEx_t g_realQueryDirectoryEx;    /* NULL in Wine */
 static NtQueryName_t g_queryName;
+
+#define MODS_RESTART_SCAN 1    /* SL_RESTART_SCAN */
+#define MODS_FOUND_MAX 1024    /* bytes, one found file and its name */
 
 #define MODS_NAME_INFORMATION 1
 #define MODS_LIST_FOLDER (FILE_LIST_DIRECTORY | SYNCHRONIZE)
@@ -189,6 +195,34 @@ static NTSTATUS NTAPI d_NtQueryDirectoryFile(HANDLE folder, HANDLE event,
     }
     return g_realQueryDirectory(folder, event, apc, context, io, out, size,
                                 kind, single, mask, restart);
+}
+
+/* The search goes on in the game's own folder, which has to know the name
+   too, or the next match would be any file there. */
+static void mods_start_search(HANDLE folder, ULONG kind, ULONG flags,
+                              PUNICODE_STRING mask) {
+    LONGLONG unused[MODS_FOUND_MAX / sizeof(LONGLONG)];
+    IO_STATUS_BLOCK io;
+    g_realQueryDirectoryEx(folder, NULL, NULL, NULL, &io, unused,
+                           sizeof unused, kind, flags, mask);
+}
+
+/* FindFirstFile on Windows 10 and later ends here */
+static NTSTATUS NTAPI d_NtQueryDirectoryFileEx(HANDLE folder, HANDLE event,
+        PVOID apc, PVOID context, PIO_STATUS_BLOCK io, PVOID out, ULONG size,
+        ULONG kind, ULONG flags, PUNICODE_STRING mask) {
+    HANDLE moved = mods_is_name(mask) ? mods_folder(folder) : NULL;
+    if (moved) {
+        NTSTATUS got = g_realQueryDirectoryEx(moved, NULL, NULL, NULL, io, out,
+            size, kind, flags | MODS_RESTART_SCAN, mask);
+        CloseHandle(moved);
+        if (got >= 0) {
+            mods_start_search(folder, kind, flags, mask);
+            return got;
+        }
+    }
+    return g_realQueryDirectoryEx(folder, event, apc, context, io, out, size,
+                                  kind, flags, mask);
 }
 
 /* mov r10,rcx; mov eax,N; test byte [7ffe0308],1; jne +3; syscall; ret */
@@ -300,11 +334,17 @@ static void install_mods(void) {
         (NtQueryFile_t)mods_copy("NtQueryFullAttributesFile");
     g_realQueryDirectory =
         (NtQueryDirectory_t)mods_copy("NtQueryDirectoryFile");
+    int has_ex = GetProcAddress(GetModuleHandleA("ntdll.dll"),
+                                "NtQueryDirectoryFileEx") != NULL;
+    if (has_ex)
+        g_realQueryDirectoryEx =
+            (NtQueryDirectoryEx_t)mods_copy("NtQueryDirectoryFileEx");
     g_queryName = (NtQueryName_t)(void *)GetProcAddress(
         GetModuleHandleA("ntdll.dll"), "NtQueryObject");
     /* all or none: a file that exists for one call must for the others */
     if (!g_realCreateFile || !g_realQueryFile || !g_realQueryFullFile ||
-        !g_realQueryDirectory || !g_queryName) {
+        !g_realQueryDirectory || !g_queryName ||
+        (has_ex && !g_realQueryDirectoryEx)) {
         rlog("mods: off");
         return;
     }
@@ -312,6 +352,8 @@ static void install_mods(void) {
     mods_arm("NtQueryFullAttributesFile",
              (void *)&d_NtQueryFullAttributesFile);
     mods_arm("NtQueryDirectoryFile", (void *)&d_NtQueryDirectoryFile);
+    if (has_ex)
+        mods_arm("NtQueryDirectoryFileEx", (void *)&d_NtQueryDirectoryFileEx);
     mods_arm("NtCreateFile", (void *)&d_NtCreateFile);
     rlog("mods: on");
 }

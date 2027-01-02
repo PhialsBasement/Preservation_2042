@@ -56,6 +56,9 @@ def main():
         subprocess.run([CC, "-O2", "-Wall", "-Wextra", "-Werror", "-o",
                         work / "host.exe", DLL / "tests/mods_unit.c",
                         "-ldinput8"], check=True)
+        subprocess.run([CC, "-O2", "-Wall", "-Wextra", "-Werror", "-municode",
+                        "-o", work / "find_ex.exe",
+                        DLL / "tests/mods_find_ex_unit.c"], check=True)
         host = work / "host.exe"
         plant(host, SETNS_DIL)
         plant(host, LOAD_KEY, RVA_KEY_LOAD)
@@ -101,6 +104,16 @@ def main():
             assert run("1", "find", NOWHERE) == ["0 found, last 0 bytes"]
             assert run("0", "find", ONLY_IN_MODS) == ["0 found, last 0 bytes"]
             assert run("1", "find", r"Data\Win32\*.cas")[0].startswith("2 ")
+
+            def find_as_windows_10(path):
+                folder, name = path.rsplit("\\", 1)
+                return run("0", folder, name, program="find_ex.exe")
+
+            assert find_as_windows_10(REPLACED) == ["1 found, first 6 bytes"]
+            assert find_as_windows_10(UNTOUCHED) == ["1 found, first 8 bytes"]
+            assert find_as_windows_10(ONLY_IN_MODS) == \
+                ["1 found, first 3 bytes"]
+            assert find_as_windows_10(NOWHERE) == ["0 found, first 0 bytes"]
             assert run("0", "check") == [SETNS_DIL.hex()]
             assert run("1", "check") == [ACCEPT]
             print("PASS: off by default, serves replaced and new files to open, ask after "
