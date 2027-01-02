@@ -29,6 +29,14 @@ typedef struct {
 static ScoreHeld g_scoreHeld[HELD_ALL];
 static int g_scoreSetOn;
 
+/* a counter is known by its address, and the next level may make
+   another one there. that one starts with nothing added */
+static void ScoreForget(uint64_t entity) {
+    for (int i = 0; i < HELD_ALL; i++)
+        if (g_scoreHeld[i].entity == entity)
+            memset(&g_scoreHeld[i], 0, sizeof g_scoreHeld[i]);
+}
+
 /* on the game's thread, for every number a SyncedInt is given */
 static int32_t __attribute__((ms_abi, noinline))
 ScoreGiven(uint64_t entity, int32_t value) {

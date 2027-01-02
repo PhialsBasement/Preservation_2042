@@ -56,8 +56,11 @@ static volatile uint64_t g_scoreKept[SCORE_IDS][SCORE_KEPT];
 static volatile LONG g_scoreMade, g_scoreMadeOf[SCORE_IDS];
 static volatile LONG g_scoreHooks;
 
+static void ScoreForget(uint64_t entity);
+
 /* on the game's thread, for every entity of the two types */
 static void __attribute__((ms_abi, noinline)) ScoreMade(uint64_t entity) {
+    ScoreForget(entity);
     uint32_t n = (uint32_t)InterlockedIncrement(&g_scoreMade) - 1;
     g_scoreAll[n % SCORE_ALL] = entity;
     uint64_t data = *(uint64_t *)(entity + SYNCED_DATA);

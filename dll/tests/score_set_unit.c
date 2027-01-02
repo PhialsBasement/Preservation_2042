@@ -77,9 +77,19 @@ static Output *MakeOutput(int team, void *one, void *two) {
     return out;
 }
 
+/* where the next counters come up instead, as a new level does that
+   is given the memory of the last one */
+static uint64_t g_again[8];
+
 static uint64_t Count(uint32_t id, uint64_t bus, int32_t value, Output *in,
                       Output *out) {
-    uint64_t at = Take(0xb0), data = Take(0x20);
+    uint64_t at = 0, data = Take(0x20);
+    for (int i = 0; i < 8 && !at; i++) {
+        at = g_again[i];
+        g_again[i] = 0;
+    }
+    if (!at) at = Take(0xb0);
+    memset((void *)at, 0, 0xb0);
     *(uint32_t *)(data + SYNCED_DATA_ID) = id;
     *(uint64_t *)at = ImgAddr(RVA_SYNCED_INT_VT);
     *(uint64_t *)(at + SYNCED_BUS) = bus;
@@ -146,6 +156,24 @@ static void Breakthrough(void) {
     g_left[1] = Count(SCORE_ID[SCORE_ATTACK], Bus(mode), 299, g_tickets[1],
                       MakeOutput(1, NULL, NULL));
     g_over[1] = 0;
+}
+
+/* a counter of the last level, at whose address the next level makes
+   one: of some other rule, and then the same one again */
+static void NextLevel(uint64_t was, uint32_t id, int32_t first) {
+    static const uint32_t other = 0x12345678;
+    Output *in = MakeOutput(1, NULL, NULL), *out = MakeOutput(1, NULL, NULL);
+    for (int i = 0; i < 2; i++) {
+        g_again[0] = was;
+        uint64_t at = Count(i ? id : other, Bus(0), first, in, out);
+        assert(at == was);
+        /* in small steps both ways, so none looks like a new round */
+        for (int step = -3; step <= 3; step++) {
+            Give(at, first + step);
+            assert(*(int32_t *)(at + SYNCED_VALUE) == first + step);
+            assert(out->value == first + step);
+        }
+    }
 }
 
 static int LoadReal(const char *folder) {
@@ -299,6 +327,26 @@ int main(int argc, char **argv) {
     assert(Left(1) == 300 && !g_over[1]);
     Hand(g_tickets[1], 299);
     assert(Left(1) == 299);
+
+    /* what was given to a counter goes with its level. the first time
+       it is the tickets lost to flags, the second the tickets */
+    Conquest(1);
+    assert(Says("score 1 5", "team 1: 5 of 700\n"));
+    assert(Says("score 2 9", "team 2: 9 of 700\n"));
+    uint64_t lost[3] = {0, g_lost[1], g_lost[2]};
+    NextLevel(lost[1], SCORE_ID[SCORE_LOST1], 30);
+    NextLevel(lost[2], SCORE_ID[SCORE_LOST], 98);
+    Conquest(0);
+    assert(Says("score 1 5", "team 1: 5 of 700\n"));
+    NextLevel(g_left[1], SCORE_ID[SCORE_TICKETS], 651);
+    Breakthrough();
+    assert(Says("score 1 5", "team 1: 5 of 300\n"));
+    NextLevel(g_left[1], SCORE_ID[SCORE_ATTACK], 299);
+    /* and the command works in the level after that */
+    Breakthrough();
+    assert(Left(1) == 299 && Says("score 1 7", "team 1: 7 of 300\n"));
+    Hand(g_tickets[1], 298);
+    assert(Left(1) == 6);
 
     g_stop = 1;
     WaitForSingleObject(game, 2000);
