@@ -72,6 +72,22 @@ your copy of the game, so keep it to yourself.
 python3 dll/tests/verify_mods.py
 ```
 
+## Match scripts
+
+A match can bring a script along, behind its Arena. The DLL takes it off and runs
+it with LuaJIT on the server's own frame (`runtime/script.inc`). Actions, values,
+events and enums are looked up by name in the game's Portal engine
+(`runtime/script_engine.inc`), so none has code of its own. How to write one is in
+[scripting/README.md](../scripting/README.md).
+
+[LuaJIT](https://luajit.org) (MIT, Copyright (C) 2005-2026 Mike Pall) is built
+into `bf2042_repl.dll`, from a submodule:
+
+```sh
+git submodule update --init dll/luajit
+python3 dll/tests/verify_script.py
+```
+
 ## Debugger-only session
 
 ```ini

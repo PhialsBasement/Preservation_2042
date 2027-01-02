@@ -18,9 +18,10 @@ def main():
         for name in ("team", "bots"):
             subprocess.run([
                 os.environ.get("CC", "x86_64-w64-mingw32-gcc"),
-                "-O2", "-Wall", "-Wextra", "-Werror",
+                "-O2", "-Wall", "-Wextra", "-Werror", f"-I{DLL}/luajit/src",
                 str(DLL / f"tests/{name}_unit.c"), "-o",
-                str(work / f"{name}.exe"), "-lws2_32",
+                str(work / f"{name}.exe"),
+                str(DLL / "luajit/src/libluajit.a"), "-lws2_32",
             ], check=True)
         env = {k: v for k, v in os.environ.items()
                if not k.startswith("BF2042_")}

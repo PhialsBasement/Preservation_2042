@@ -271,6 +271,32 @@ static uint64_t AdminServerObj(void) {
 
 /* runs on the game thread: point the setup at the level and let
    the engine broadcast the load */
+/* the engine's own: a connection by its number, 0 once it is gone */
+#define RVA_CONNECTION_OF   0x25ca4c0
+#define WORLD_CONNECTIONS   0xb0
+#define PLAYER_CONNECTION   0x218
+typedef uint64_t (*ConnectionOfFn)(uint64_t connections, uint8_t number);
+
+/* players only hear of a match's Arena as they join, and a level
+   change keeps them in. so they are told before the load begins */
+static void AdminSendArena(void) {
+    uint64_t pm = ServerPlayerMgr();
+    uint64_t world = *(uint64_t *)ImgAddr(RVA_SERVER_ENGINE);
+    if (!pm || !CanRead((void *)pm, 0x780)) return;
+    uint64_t slots = *(uint64_t *)(pm + PM_SLOTS);
+    int max = *(int32_t *)(pm + PM_MAXPLAYERS);
+    if (max > 256 || !CanRead((void *)slots, (size_t)max * 8)) return;
+    for (int i = 0; i < max; i++) {
+        uint64_t p = *(uint64_t *)(slots + (uint64_t)i * 8);
+        if (!p || !ArenaMapped(p, PLAYER_CONNECTION + 1) ||
+            *(uint8_t *)(p + PLAYER_KIND) == KIND_AI) continue;
+        uint64_t conn = ((ConnectionOfFn)ImgAddr(RVA_CONNECTION_OF))(
+            *(uint64_t *)(world + WORLD_CONNECTIONS),
+            *(uint8_t *)(p + PLAYER_CONNECTION));
+        if (conn) ArenaSendAgain(conn);
+    }
+}
+
 static void AdminLevelJob(void) {
     g_adminLevelDone = 0;
     uint64_t server = AdminServerObj();
@@ -284,6 +310,7 @@ static void AdminLevelJob(void) {
         ((InclusionFn)ImgAddr(RVA_APPLY_INCLUSION))(setup, g_adminIncl);
     PLog("admin level -> %s %s (setup %p)", g_adminLevelPath,
          g_adminIncl, (void *)setup);
+    AdminSendArena();
     /* same thread as the frames that follow it, so none is missed */
     SwapBegin(g_adminLevelPath);
     ((BroadcastLoadFn)ImgAddr(RVA_BROADCAST_LOAD))(setup, 1, 0);
@@ -569,6 +596,7 @@ static void AdminDispatch(const char *line, Resp *r) {
     else if (!strncmp(line, "info", verb) && verb == 4) AdminInfo(r);
     else if (!strncmp(line, "bots", verb) && verb == 4) CmdBots(r, line);
     else if (!strncmp(line, "score", verb) && verb == 5) AdminScore(r, arg);
+    else if (!strncmp(line, "script", verb) && verb == 6) AdminScript(r, arg);
     else if (!strncmp(line, "roundtime", verb) && verb == 9)
         AdminScale(r, arg, SBF_ROUNDTIME, "roundtime", 1.0f, 1000.0f);
     else if (!strncmp(line, "tickets", verb) && verb == 7)
@@ -583,7 +611,7 @@ static void AdminDispatch(const char *line, Resp *r) {
         RAppend(r, "kick <player>\nteam <player> <1|2>\nplayers\n"
                    "minplayers [n]\n"
                    "bots [count|fill|off]\nlevel <map> [mode] [arena]\nrestart\n"
-                   "shutdown [now]\ninfo\nscore [<1|2> <left>]\nproxyadd [n]\nproxykick\n"
+                   "shutdown [now]\ninfo\nscore [<1|2> <left>]\nscript [reload]\nproxyadd [n]\nproxykick\n"
                    "Class.Field [value]   any registered setting\n");
     else if (!strncmp(line, "proxyadd", verb) && verb == 8)
         CmdProxyAdd(r, line);

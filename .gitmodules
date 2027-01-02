@@ -2,3 +2,6 @@
 	path = explorer
 	url = https://github.com/PhialsBasement/bf2042-explorer.git
 	branch = main
+[submodule "dll/luajit"]
+	path = dll/luajit
+	url = https://github.com/LuaJIT/LuaJIT.git

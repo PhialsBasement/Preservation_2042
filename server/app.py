@@ -1036,6 +1036,15 @@ class GameServices:
                 name, address[0], int(port) if port.isdecimal() else 0,
                 parts[4:] == ["spare"]))
             return
+        if word == "experience":
+            # experience port <n>: what this match plays, read again
+            port = parts[2] if name == "port" and len(parts) > 2 else ""
+            port = int(port) if port.isdecimal() else 0
+            game = self._asking(address[0], port)
+            conn.sendall(self._arena_reply(
+                game.experience if game is not None else "", address[0],
+                port))
+            return
         if word != "identity" or name == "":
             conn.sendall(b"usage: identity <name> [port <n>]\n")
             return
@@ -1088,8 +1097,9 @@ class GameServices:
         so nobody's picks are in it.
         """
         from .admin.commands import server_key
-        from .blaze.gamemanager import changed_arena, game_folder
-        from .content import arena
+        from .blaze.gamemanager import (changed_arena, game_folder,
+                                        with_experience)
+        from .content import arena, experiences
         from .content.maps import team_settings
         plain = name.isascii() and name.replace("_", "").isalnum()
         game = self._asking(host, port)
@@ -1106,6 +1116,12 @@ class GameServices:
             # with nothing to send the running match may well go on
             if found and game is not None:
                 game.rules = started
+            # a script is for a game server of ours, not for who asks
+            if plain and not spare and game is not None:
+                game.experience = name.lower() \
+                    if experiences.exists(name.lower()) else ""
+                found = bytes.fromhex(with_experience(
+                    found.hex(), game.experience, script=True))
         except arena.ArenaError as error:
             print(f"  ARENA NOT USED: {error}", flush=True)
             return b"broken\n"

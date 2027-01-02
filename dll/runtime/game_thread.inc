@@ -8,6 +8,7 @@ static void RpcDrainPending(void);
 static void EadpHubPump(void);
 static void CfgFireTick(void);
 static void InvStreamTick(void);
+static void ScriptTick(void);
 static void DsNoteOutbound(const uint8_t *ptr, uint32_t len);
 
 #define RVA_NATIVE_TICK 0x361e20
@@ -28,6 +29,7 @@ static int RuntimeCapture(uint32_t dir, const uint8_t *ptr, uint32_t len) {
         EadpHubPump();
         CfgFireTick();
         InvStreamTick();
+        ScriptTick();
         return 1;
     }
     if (dir == 0 && ptr && len >= 8) DsNoteOutbound(ptr, len);

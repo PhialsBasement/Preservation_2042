@@ -28,12 +28,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix="bf2042-repl-test-") as folder:
         work = Path(folder)
         cc = os.environ.get("CC", "x86_64-w64-mingw32-gcc")
+        libraries = [str(DLL_DIR / "luajit/src/libluajit.a"), "-lws2_32"]
         for source, output, flags in (
-            (DLL_DIR / "bf2042_repl.c", "bf2042_repl.dll", ["-shared", "-static-libgcc", "-lws2_32"]),
-            (DLL_DIR / "tests/repl_unit.c", "unit.exe", ["-lws2_32"]),
+            (DLL_DIR / "bf2042_repl.c", "bf2042_repl.dll", ["-shared", "-static-libgcc", *libraries]),
+            (DLL_DIR / "tests/repl_unit.c", "unit.exe", libraries),
             (DLL_DIR / "tests/repl_host.c", "host.exe", []),
         ):
-            subprocess.run([cc, "-O2", "-Wall", "-Wextra", "-Werror", str(source),
+            subprocess.run([cc, "-O2", "-Wall", "-Wextra", "-Werror",
+                            f"-I{DLL_DIR}/luajit/src", str(source),
                             "-o", str(work / output), *flags], check=True)
         env = {key: value for key, value in os.environ.items()
                if not key.startswith("BF2042_")}

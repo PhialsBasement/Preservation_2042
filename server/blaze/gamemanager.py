@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .commands import Component
 from .session import dispatcher
-from ..content import arena as arenas
+from ..content import arena as arenas, experiences
 from ..content.maps import map_factions, team_settings
 from ..model.game import Game, GameHost, GamePlayer, GameState, GameType
 from ..model.game import NetworkAddress, NetworkTopology, PlayerState
@@ -1666,10 +1666,12 @@ def write_reset_recipe(world, game: Game) -> bool:
         teams = team_settings(folder, lines[0].rpartition("/")[2])
         own, source = (world.pinned_arena, "pinned") \
             if world.pinned_arena else own_arena(world, game, teams)
-        arena = own or client_arena(teams)
+        game.experience = own_experience(world, game)
+        arena = with_experience(own, game.experience) or client_arena(teams)
+        for_server = with_experience(own, game.experience, script=True)
         (folder / ARENA_FILE).write_text(arena)
         (folder / SERVER_ARENA_FILE).write_text(
-            f"{lines[0]}\n{lines[1]}\n{own}\n")
+            f"{lines[0]}\n{lines[1]}\n{for_server}\n")
     except OSError as error:
         print(f"  RESET RECIPE NOT WRITTEN in {folder}: {error}")
         print("  the server copy stays parked until --game-dir "
@@ -1678,6 +1680,8 @@ def write_reset_recipe(world, game: Game) -> bool:
     print(f"  reset recipe written: {lines[0]} {lines[1]}")
     print(f"  arena: {source}, for client and server" if own else
           f"  arena: {game.mode} has none, preset for the client only")
+    if game.experience:
+        print(f"  experience: {game.experience}")
     return True
 
 
@@ -1711,6 +1715,23 @@ def own_arena(world, game: Game, teams=None) -> tuple:
                 rules_for(world, game))
             return arena, name
     return "", ""
+
+
+def own_experience(world, game: Game) -> str:
+    """The experience this match plays, or nothing. It is named as the
+    match's Arena would be."""
+    return next(filter(experiences.exists, own_arena_names(world, game)), "")
+
+
+def with_experience(arena: str, name: str, script: bool = False) -> str:
+    """That Arena with an experience in it, or as it was when the
+    experience has a mistake in it."""
+    try:
+        return experiences.attach(bytes.fromhex(arena), name, script).hex() \
+            if name else arena
+    except arenas.ArenaError as error:
+        print(f"  EXPERIENCE NOT USED: {error}", flush=True)
+        return arena
 
 
 def own_arena_names(world, game: Game) -> list:

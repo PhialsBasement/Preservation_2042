@@ -61,5 +61,7 @@
 #include "repl/transport.inc"
 #include "runtime/score.inc"
 #include "runtime/score_set.inc"
+#include "runtime/script_engine.inc"
+#include "runtime/script.inc"
 #include "runtime/admin.inc"
 #include "repl/lifecycle.inc"

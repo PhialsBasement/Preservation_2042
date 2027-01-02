@@ -212,6 +212,8 @@ class Game:
     # the rules this match was started with, or None when its mode has
     # no Arena to put them in. a later pick never changes them
     rules: object = None
+    # the experience it plays, a folder in data/experiences, or nothing
+    experience: str = ""
 
     @property
     def is_group(self) -> bool:

@@ -76,8 +76,10 @@ static int ArenaFetch(const char *name, int spare, uint8_t *out,
     static char reply[ARENA_MAX * 2 + 64];
     char line[128];
     uint32_t n = 0;
-    snprintf(line, sizeof line, "arena %s port %d%s\n", name, g_dsGamePort,
-             spare ? " spare" : "");
+    if (name)
+        snprintf(line, sizeof line, "arena %s port %d%s\n", name,
+                 g_dsGamePort, spare ? " spare" : "");
+    else snprintf(line, sizeof line, "experience port %d\n", g_dsGamePort);
     if (BackendAsk(line, reply, sizeof reply) < 0) return -1;
     if (!strcmp(reply, "none")) return 0;
     /* a backend from before this answers with its usage line */

@@ -149,18 +149,30 @@ static void WriteServerFile(const char *level, const char *hex) {
 
 /* the backend, holding four Arenas, or away */
 static int g_backendAway, g_spare;
+/* the smallest Arena with a setting in it: one list, holding one
+   setting, holding only its id, which is the last byte */
+#define HELD_SIZE 6
+#define HELD_ID   5
+/* what the backend says the match's experience is now */
+static uint8_t g_experience[8];
+static int g_experienceLen;
 static int ArenaFetch(const char *name, int spare, uint8_t *out,
                       uint32_t max) {
+    if (!name) {
+        memcpy(out, g_experience, g_experienceLen);
+        return g_experienceLen;
+    }
     g_spare = spare;
-    static const struct { const char *name; uint8_t first; int len; } HELD[] = {
-        {"breakthroughpvevp", 9, 5}, {"breakthrough", 8, 3},
-        {"conquest", 1, 2}, {"conquestsmall", 3, 2},
+    static const struct { const char *name; uint8_t id; } HELD[] = {
+        {"breakthroughpvevp", 9}, {"breakthrough", 8},
+        {"conquest", 1}, {"conquestsmall", 3},
     };
     if (g_backendAway) return -1;
     for (int i = 0; i < 4; i++)
-        if (!strcmp(name, HELD[i].name) && (uint32_t)HELD[i].len <= max) {
-            memset(out, HELD[i].first, HELD[i].len);
-            return HELD[i].len;
+        if (!strcmp(name, HELD[i].name) && HELD_SIZE <= max) {
+            memcpy(out, "\x0a\x04\x0a\x02\x08", HELD_ID);
+            out[HELD_ID] = HELD[i].id;
+            return HELD_SIZE;
         }
     return 0;
 }
@@ -183,26 +195,26 @@ static void LevelCommand(const char *hex) {
     g_data[OURS + 3] = 555;
     g_data[4000] = 555;
     Check(ArenaChoose("Conquest0", 0, "", used, sizeof used) &&
-          !strcmp(used, "conquest") && g_srvArenaLen == 2 &&
-          g_sendArenaLen == 2 && !g_spare, "new mode: its own Arena, players too");
+          !strcmp(used, "conquest") && g_srvArenaLen == HELD_SIZE &&
+          g_sendArenaLen == HELD_SIZE && !g_spare, "new mode: its own Arena, players too");
     ArenaServerPrepare("Lvl/B", "GameMode=Conquest0");
     Check(g_data[4000] == 7, "the last Arena's leftovers are cleared");
 
     Check(ArenaChoose("Breakthrough0", 0, "", used, sizeof used) &&
           !strcmp(used, "breakthroughpvevp"), "the PvEvP one comes first");
     Check(ArenaChoose("Conquest0", 0, "conquestsmall", used, sizeof used) &&
-          g_srvArena[0] == 3, "a named Arena wins");
+          g_srvArena[HELD_ID] == 3, "a named Arena wins");
     Check(!ArenaChoose("Conquest0", 0, "nothere", used, sizeof used) &&
-          g_srvArena[0] == 3, "a missing name changes nothing");
+          g_srvArena[HELD_ID] == 3, "a missing name changes nothing");
     g_backendAway = 1;
     Check(!ArenaChoose("Conquest0", 0, "", used, sizeof used) &&
-          g_srvArena[0] == 3 && strstr(used, "did not answer"),
+          g_srvArena[HELD_ID] == 3 && strstr(used, "did not answer"),
           "no backend: a new mode is refused, nothing changes");
     Check(ArenaChoose("Conquest0", 1, "", used, sizeof used),
           "no backend: the same mode still works");
     g_backendAway = 0;
     Check(ArenaChoose("Onslaught0", 0, "", used, sizeof used) &&
-          !g_srvArenaLen && g_sendArenaLen == 3 && g_spare,
+          !g_srvArenaLen && g_sendArena[HELD_ID] == 8 && g_spare,
           "no Arena for the mode: server defaults, players still get one");
     ArenaServerPrepare("Lvl/B", "GameMode=Onslaught0");
     Check(!g_srvArenaOn, "and the server is back to defaults");
@@ -339,6 +351,30 @@ int main(int argc, char **argv) {
           g_closed == 1, "announced, queued, started, in that order");
     Check(g_sentLen == len && !memcmp(g_sent, raw, len),
           "the player is sent the same bytes EA sent");
+    g_queued = 0;
+    ArenaSendAgain((uint64_t)g_conn);
+    Check(g_announced == 4 && g_queued == 1 && g_sentLen == len,
+          "a player who is in already is sent it like one who joins");
+
+    /* a script of two bytes in field 100 */
+    static const uint8_t script[] = {0xa2, 0x06, 2, 'h', 'i'};
+    static uint8_t both[ARENA_MAX];
+    memcpy(both, raw, len);
+    memcpy(both + len, script, sizeof script);
+    Check(ArenaTakeScript(both, len + sizeof script) == len &&
+          g_scriptLen == 2 && !strcmp(g_script, "hi"),
+          "the script comes off, and the settings stay whole");
+    Check(ArenaTakeScript(raw, len) == len && !g_script,
+          "an Arena without one ends the last match's script");
+    Check(!ArenaReloadExperience(), "a match without an experience");
+    memcpy(g_experience, script, g_experienceLen = sizeof script);
+    Check(ArenaReloadExperience() && !strcmp(g_script, "hi"),
+          "a reload brings its script");
+    /* field 3, as an experience with only texts sends it */
+    static const uint8_t texts[] = {0x1a, 3, 0x1a, 1, 'x'};
+    Check(ArenaForServer(raw, len) == len &&
+          !ArenaForServer(texts, sizeof texts),
+          "texts alone are for the players, not for the server");
     LevelCommand(hex);
     puts("PASS: server Arena");
     return 0;

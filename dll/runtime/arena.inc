@@ -9,7 +9,8 @@
 #define RVA_ARENA_VT_MSG 0x47b08f8
 #define ARENA_OBJ_SIZE   0x160
 #define ARENA_MUTATORS   0xc0
-#define ARENA_MAX        4096
+/* an experience may come with the settings. Python refuses more */
+#define ARENA_MAX        (1 << 20)
 
 /* puts every mutator back to its default */
 #define RVA_MUTATOR_RESET 0xb0b320
@@ -155,6 +156,42 @@ static int ArenaIds(const uint8_t *data, uint32_t len, uint32_t *ids,
         at = next;
     }
     return n;
+}
+
+/* the script of the match's experience, which the backend puts behind
+   everything the game itself reads. the next Arena replaces it */
+#define ARENA_SCRIPT 100
+static char *g_script;
+static uint32_t g_scriptLen;
+
+/* keeps an Arena's script, and returns how long the Arena is without */
+static uint32_t ArenaTakeScript(const uint8_t *arena, uint32_t len) {
+    const uint8_t *at = arena, *end = arena + len;
+    free(g_script);
+    g_script = NULL;
+    g_scriptLen = 0;
+    while (at < end) {
+        const uint8_t *start = at;
+        uint64_t tag, size;
+        if (!ArenaVarint(&at, end, &tag) || (tag & 7) != 2 ||
+            !ArenaVarint(&at, end, &size) || size > (uint64_t)(end - at))
+            break;
+        if (tag >> 3 != ARENA_SCRIPT) { at += size; continue; }
+        g_script = malloc(size + 1);
+        if (!g_script) break;
+        memcpy(g_script, at, size);
+        g_script[size] = 0;
+        g_scriptLen = (uint32_t)size;
+        return (uint32_t)(start - arena);
+    }
+    return len;
+}
+
+/* what the match server applies: nothing when there are no settings,
+   as with an experience that only has texts for the players */
+static uint32_t ArenaForServer(const uint8_t *arena, uint32_t len) {
+    uint32_t id;
+    return ArenaIds(arena, len, &id, 1) ? len : 0;
 }
 
 /* how many of the Arena's plain settings the registry has, and a
@@ -333,6 +370,18 @@ static void ArenaAnnounce(void *self, uint64_t msg) {
     if (conn) ArenaSend(conn);
 }
 
+/* as for a joining player, for one who is in already: the game asks
+   for the stream again and is sent what the next level plays by */
+static void ArenaSendAgain(uint64_t conn) {
+    /* all the handler reads of itself is the stream's name */
+    static struct { uint64_t table; char name[16]; uint64_t heap; } self =
+        {0, "GameArenaStream", 0};
+    uint64_t msg[(MSG_CONNECTION + 8) / 8] = {0};
+    memcpy((uint8_t *)msg + MSG_ID, &(uint32_t){MSG_PLAYER_JOINING}, 4);
+    msg[MSG_CONNECTION / 8] = conn;
+    ArenaAnnounce(&self, (uint64_t)msg);
+}
+
 /* on the server copy, before anyone joins */
 static void ArenaInstallSender(void) {
     uint64_t *slot = (uint64_t *)ImgAddr(RVA_ANNOUNCE_SLOT);
@@ -351,7 +400,8 @@ static void ArenaInstallSender(void) {
    files the backend wrote for the last match are left alone */
 static int g_arenaChosen;
 
-/* asks the backend, which keeps the Arenas */
+/* asks the backend, which keeps the Arenas. without a name it is for
+   the experience this match plays */
 static int ArenaFetch(const char *name, int spare, uint8_t *out,
                       uint32_t max);
 
@@ -397,7 +447,8 @@ static int ArenaChoose(const char *mode, int same, const char *asked,
         return 0;
     }
     lstrcpynA(used, n ? name : "none, so the game's defaults", (int)max);
-    g_srvArenaLen = (uint32_t)n;
+    n = (int)ArenaTakeScript(found, (uint32_t)n);
+    g_srvArenaLen = ArenaForServer(found, (uint32_t)n);
     memcpy(g_srvArena, found, (size_t)n);
     g_sendArenaLen = (uint32_t)(n ? n : spare);
     memcpy(g_sendArena, n ? found : fallback, g_sendArenaLen);
@@ -405,12 +456,24 @@ static int ArenaChoose(const char *mode, int same, const char *asked,
     return 1;
 }
 
+/* the match's experience again, as it is now. its script is for right
+   away, its texts are sent with the next level */
+static int ArenaReloadExperience(void) {
+    static uint8_t found[ARENA_MAX];
+    int n = ArenaFetch(NULL, 0, found, sizeof found);
+    if (n <= 0) return 0;
+    g_sendArenaLen = ArenaTakeScript(found, (uint32_t)n);
+    memcpy(g_sendArena, found, g_sendArenaLen);
+    return g_scriptLen != 0;
+}
+
 /* before a load, from the loader thread: entities read their
    settings as the level brings them up */
 static void ArenaServerPrepare(const char *level, const char *incl) {
     if (!g_arenaChosen) {
         ArenaReadPlayers();
-        g_srvArenaLen = ArenaServerFile(level, incl);
+        g_srvArenaLen = ArenaForServer(g_srvArena, ArenaTakeScript(
+            g_srvArena, ArenaServerFile(level, incl)));
     }
     g_arenaChosen = 0;
     if (!g_srvArenaLen && !g_srvArenaOn) {
