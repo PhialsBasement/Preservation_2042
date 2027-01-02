@@ -366,6 +366,9 @@ static void ScriptStart(void) {
 /* every server frame, on the game thread */
 static void ScriptTick(void) {
     if (!ScriptHookEvents()) return;
+    AcquireSRWLockExclusive(&g_textsLock);
+    if (g_textsNew && MbSetRules(g_texts, g_textsLen)) g_textsNew = 0;
+    ReleaseSRWLockExclusive(&g_textsLock);
     uint64_t engine = MbEngine();
     if (engine != g_luaEngine) {
         ScriptClose();

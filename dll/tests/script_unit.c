@@ -174,6 +174,17 @@ static uint64_t RunValue(uint64_t function, MbAny *out, uint64_t *at,
 
 static uint64_t Context(uint64_t context) { return context; }
 
+/* where the game keeps a level's rules: its table, and what was set */
+static char g_rules[64];
+static uint64_t SetRules(uint64_t rules, const void *text) {
+    const struct { const char *text; uint32_t len; } *full = text;
+    int is_short = !(((const uint8_t *)text)[15] & 0x80);
+    assert(rules);
+    snprintf(g_rules, sizeof g_rules, "%.*s",
+             is_short ? 0 : (int)full->len, is_short ? "" : full->text);
+    return rules;
+}
+
 static int g_passedOn;
 static uint64_t GameEvent(uint64_t self, uint64_t event) {
     assert(self && event);
@@ -365,6 +376,19 @@ static void TestEndlessScriptIsStopped(const char *endless) {
     EndMatch();
 }
 
+static void TestServerIsToldTheTexts(void) {
+    static const char texts[] = "{\"texts\": [\"Hello\"]}";
+    uint8_t arena[64] = {ARENA_MOD << 3 | 2, sizeof texts + 1,
+                         ARENA_MOD_TEXT << 3 | 2, sizeof texts - 1};
+    memcpy(arena + 4, texts, sizeof texts - 1);
+    ArenaKeepTexts(arena, sizeof texts + 3);
+    ScriptTick();
+    assert(!strcmp(g_rules, texts));
+    ArenaKeepTexts(arena, 0);       /* the next match has no experience */
+    ScriptTick();
+    assert(!g_rules[0]);
+}
+
 static void TestReloadRunsTheNewScript(void) {
     Play("return {}");
     Send("return { OnPlayerDeployed = mod.Kill }");
@@ -406,6 +430,10 @@ static void MakeGame(void) {
     g_imageBase = (void *)g_game;
     uint64_t event = ImgAddr(RVA_MB_EVENT), server = (uint64_t)g_heap;
     Put(RVA_MB_EVENT_SLOT, &event, 8);
+    static uint64_t rulesTable[3], rules = (uint64_t)rulesTable;
+    uint64_t place = (uint64_t)&rules;
+    rulesTable[2] = (uint64_t)SetRules;
+    Put(RVA_MB_RULES, &place, 8);
     Put(RVA_SERVER_ENGINE, &server, 8);
     Jump(RVA_MB_EVENT, GameEvent);
     Jump(RVA_MB_STORE_NEW, StoreNew);
@@ -437,6 +465,7 @@ int main(void) {
     TestEndlessScriptIsStopped("local n = 0 while true do n = n + 1 end");
     TestEndlessScriptIsStopped("while true do pcall(function()\n"
                                "  while true do end end) end");
+    TestServerIsToldTheTexts();
     TestReloadRunsTheNewScript();
     TestNothingLeaks();
     assert(g_passedOn);  /* the game still gets its own events */

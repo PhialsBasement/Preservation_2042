@@ -187,10 +187,56 @@ static uint32_t ArenaTakeScript(const uint8_t *arena, uint32_t len) {
     return len;
 }
 
+/* the texts of the experience, as JSON. the server wants them as well: it
+   sends no message that has none of its own */
+#define ARENA_MOD      3
+#define ARENA_MOD_TEXT 3
+static char *g_texts;
+static uint32_t g_textsLen;
+static int g_textsNew;
+/* set as a level is about to load, and read on the game thread */
+static SRWLOCK g_textsLock = SRWLOCK_INIT;
+
+/* a field of bytes in a message, or NULL */
+static const uint8_t *ArenaField(const uint8_t *at, const uint8_t *end,
+                                 uint32_t field, uint32_t *size) {
+    while (at < end) {
+        uint64_t tag, value;
+        if (!ArenaVarint(&at, end, &tag) || !ArenaVarint(&at, end, &value))
+            return NULL;
+        if ((tag & 7) == 0) continue;
+        if ((tag & 7) != 2 || value > (uint64_t)(end - at)) return NULL;
+        if (tag >> 3 == field) {
+            *size = (uint32_t)value;
+            return at;
+        }
+        at += value;
+    }
+    return NULL;
+}
+
+static void ArenaKeepTexts(const uint8_t *arena, uint32_t len) {
+    uint32_t size = 0;
+    const uint8_t *mod = ArenaField(arena, arena + len, ARENA_MOD, &size);
+    const uint8_t *texts = mod ? ArenaField(mod, mod + size, ARENA_MOD_TEXT,
+                                            &size) : NULL;
+    AcquireSRWLockExclusive(&g_textsLock);
+    free(g_texts);
+    g_texts = texts && size ? malloc(size + 1) : NULL;
+    g_textsLen = g_texts ? size : 0;
+    if (g_texts) {
+        memcpy(g_texts, texts, size);
+        g_texts[size] = 0;
+    }
+    g_textsNew = 1;
+    ReleaseSRWLockExclusive(&g_textsLock);
+}
+
 /* what the match server applies: nothing when there are no settings,
    as with an experience that only has texts for the players */
 static uint32_t ArenaForServer(const uint8_t *arena, uint32_t len) {
     uint32_t id;
+    ArenaKeepTexts(arena, len);
     return ArenaIds(arena, len, &id, 1) ? len : 0;
 }
 
@@ -463,6 +509,7 @@ static int ArenaReloadExperience(void) {
     int n = ArenaFetch(NULL, 0, found, sizeof found);
     if (n <= 0) return 0;
     g_sendArenaLen = ArenaTakeScript(found, (uint32_t)n);
+    ArenaKeepTexts(found, g_sendArenaLen);
     memcpy(g_sendArena, found, g_sendArenaLen);
     return g_scriptLen != 0;
 }

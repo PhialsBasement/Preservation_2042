@@ -13,6 +13,10 @@
 #define RVA_ANY_COPY       0x2bfd140
 #define RVA_ANY_FREE       0x2c02960
 
+/* where a level's engine gets its rules from as it starts, which is also
+   where the server looks up the texts it is asked to send */
+#define RVA_MB_RULES       0x5cb8c28
+
 #define RVA_TYPE_NUMBER    0x5fe5440  /* a 32 bit float */
 #define RVA_TYPE_BOOLEAN   0x5fe5200
 #define RVA_TYPE_STRING    0x5fe55e0
@@ -164,6 +168,24 @@ static uint32_t MbArray(const MbAny *array, MbAny **items) {
     uint64_t at = list ? MbRead(list + 0x18) : 0;
     *items = (MbAny *)at;
     return MbCount(at);
+}
+
+typedef uint64_t (*MbSetRulesFn)(uint64_t rules, const void *text);
+
+/* game thread: the rules of the next level, or none. 0 when the game has
+   not made their place yet */
+static int MbSetRules(const char *text, uint32_t len) {
+    /* the engine's own string: a long one, or an empty short one, whose
+       last byte says how much of it is free */
+    struct { const char *text; uint32_t len, room; uint64_t heap; } full =
+        {text, len, len | 0x80000000u, 0};
+    static const struct { char text[16]; uint64_t heap; } none =
+        {{[15] = 15}, 0};
+    uint64_t rules = MbRead(ImgAddr(RVA_MB_RULES));
+    if (!rules) return 0;
+    ((MbSetRulesFn)(*(uint64_t **)rules)[2])(
+        rules, len > 15 ? (const void *)&full : (const void *)&none);
+    return 1;
 }
 
 /* runs one action or value in the server's context. returns 0, and

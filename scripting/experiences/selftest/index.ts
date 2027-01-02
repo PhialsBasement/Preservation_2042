@@ -60,8 +60,29 @@ const checks: Check[] = [
     { name: "EnableAllInputRestrictions", look: has(Has.Speed), act: bot => mod.EnableAllInputRestrictions(bot, true), worked: becomes(0) },
     { name: "SetGamemodeScore (player)", look: bot => mod.GetGamemodeScore(bot), act: bot => mod.SetGamemodeScore(bot, AMMO), worked: becomes(AMMO) },
     { name: "SetTargetScore", look: () => mod.GetTargetScore(), act: () => mod.SetTargetScore(mod.GetTargetScore() + 1), worked: rises },
-    { name: "DestroyVehicle", look: () => mod.AllVehicles().length, act: () => mod.DestroyVehicle(mod.AllVehicles().filter(vehicle => !mod.IsVehicleOccupied(vehicle))[0]), worked: drops },
+    { name: "SetCapturePointOwner", look: () => owner(flag()), act: () => mod.SetCapturePointOwner(flag(), mod.GetTeamId(2 - (owner(flag()) === 2 ? 1 : 0))), worked: changes },
+    { name: "GetCapturePointPosition", look: () => mod.XComponentOf(mod.GetCapturePointPosition(flag())), act: () => undefined, worked: before => before !== 0 },
+    { name: "Teleport (vehicle)", look: () => vehicleHeight(parked()), act: () => mod.Teleport(parked(), mod.Add(mod.GetVehicleState(parked(), mod.VehicleStateVector.VehiclePosition), mod.CreateVector(0, TELEPORT_UP_M, 0)), 0), worked: changes },
+    { name: "DestroyVehicle", look: () => mod.AllVehicles().length, act: () => mod.DestroyVehicle(parked()), worked: drops },
 ];
+
+function flag(): mod.CapturePoint {
+    return mod.AllCapturePoints()[0];
+}
+
+function owner(point: mod.CapturePoint): number {
+    return [1, 2].find(number => mod.Equals(mod.GetCurrentOwnerTeamID(point), mod.GetTeamId(number))) ?? 0;
+}
+
+function vehicleHeight(vehicle: mod.Vehicle): number {
+    return mod.YComponentOf(mod.GetVehicleState(vehicle, mod.VehicleStateVector.VehiclePosition));
+}
+
+/** The same empty vehicle each time, or any if all are in use. */
+function parked(): mod.Vehicle {
+    const all = mod.AllVehicles();
+    return all.find(vehicle => !mod.IsVehicleOccupied(vehicle)) ?? all[0];
+}
 
 const events = new Map<string, number>();
 const counted = (name: string) => () => { events.set(name, (events.get(name) ?? 0) + 1); };
@@ -79,6 +100,9 @@ export const OnVehicleDestroyed = counted("OnVehicleDestroyed");
 export const OnCapturePointCaptured = counted("OnCapturePointCaptured");
 export const OnCapturePointCapturing = counted("OnCapturePointCapturing");
 export const OnPlayerEnterCapturePoint = counted("OnPlayerEnterCapturePoint");
+export const OnPlayerExitCapturePoint = counted("OnPlayerExitCapturePoint");
+export const OnCapturePointLost = counted("OnCapturePointLost");
+export const OnCapturePointNeutralizing = counted("OnCapturePointNeutralizing");
 
 const used: mod.Player[] = [];
 

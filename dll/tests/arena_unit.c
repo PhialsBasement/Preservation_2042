@@ -372,6 +372,12 @@ int main(int argc, char **argv) {
           "a reload brings its script");
     /* field 3, as an experience with only texts sends it */
     static const uint8_t texts[] = {0x1a, 3, 0x1a, 1, 'x'};
+    ArenaKeepTexts(texts, sizeof texts);
+    Check(g_textsLen == 1 && !strcmp(g_texts, "x") && g_textsNew,
+          "the server keeps the texts too");
+    /* EA closes an Arena with a mod that only has a size of -1 */
+    ArenaKeepTexts(raw, len);
+    Check(!g_texts && !g_textsLen, "EA's own Arena has none");
     Check(ArenaForServer(raw, len) == len &&
           !ArenaForServer(texts, sizeof texts),
           "texts alone are for the players, not for the server");
