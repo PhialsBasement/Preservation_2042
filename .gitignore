@@ -9,3 +9,5 @@ data/server.crt
 data/server.key
 # licences carry a real GameToken
 *.dlf
+# built from scripting/experiences
+data/experiences/
