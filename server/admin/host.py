@@ -69,6 +69,22 @@ def admin_at(world, host: str, port: int, name: str = "") -> HostAdmin:
     return cache[key]
 
 
+def nearest(host: str) -> str:
+    """Loopback for a server on this machine, else the address itself.
+
+    A game server with no admin password listens on loopback only, yet
+    it signs in over whatever address its config names, which on a LAN
+    is this machine's own. Only an address of ours can be bound.
+    """
+    try:
+        family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        with socket.socket(family, socket.SOCK_DGRAM) as probe:
+            probe.bind((host, 0))
+    except OSError:
+        return host
+    return "127.0.0.1"
+
+
 def server_port(world, host: str, game_port: int = 0) -> int:
     """The admin port a server announced, or the configured one."""
     registry = getattr(world, "servers", None)
@@ -97,7 +113,8 @@ def for_game(world, game):
     if address is not None:
         port = address.internal_port or address.external_port or 0
     name = session.state.persona.name
-    return admin_at(world, host, server_port(world, host, port), name), ""
+    return admin_at(world, nearest(host), server_port(world, host, port),
+                    name), ""
 
 
 def known_servers(world) -> list:

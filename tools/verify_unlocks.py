@@ -24,10 +24,12 @@ from server.grpc.framing import decode_messages, encode_message  # noqa: E402
 from server.grpc.gateway import Gateway                    # noqa: E402
 from server.grpc.schema import common, content             # noqa: E402
 from server.grpc.schema import quests as shape             # noqa: E402
+from server.grpc.services.inventory import InventoryService  # noqa: E402
 from server.grpc.services.quests import QuestService       # noqa: E402
 from server.model import World                             # noqa: E402
 from server.model.careers import from_dict, to_dict        # noqa: E402
 from server.model.player import Career                     # noqa: E402
+from server.protobuf.codec import Message                  # noqa: E402
 
 SHARED_ID = 1_000_000_100_001
 STORE = ContentStore()
@@ -124,6 +126,25 @@ class Unlocks(unittest.TestCase):
         self.assertEqual(self.answered(body)[key][counter], 25)
         counts, done = self.loaded()[key]
         self.assertEqual((counts[counter], done), (25, 1))
+
+    def test_a_granted_item_without_a_record_is_listed(self):
+        """Once, and with the card or with the rest, never both."""
+        known = {record.identifier for name in ("items", "items_progress")
+                 for record in STORE.list(name)}
+        bare = [record.identifier for record in STORE.list("item_sources")
+                if record.identifier not in known]
+        self.assertTrue(bare)
+        service = InventoryService(self.world, STORE)
+
+        def listed():
+            return [Message.parse(bytes(raw)).text(1) for raw in
+                    (*service._item_payloads(self.me),
+                     *service._progress_items(self.me.career))]
+        self.assertFalse(set(bare) & set(listed()))
+        self.me.career.owned_items = bare + bare[:1]
+        found = listed()
+        self.assertEqual(sorted(name for name in found if name in bare),
+                         sorted(bare))
 
 
 if __name__ == "__main__":
