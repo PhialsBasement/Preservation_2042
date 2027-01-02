@@ -78,6 +78,12 @@ cp "$GAME/BF2042.exe" "$GAME/EAAntiCheat.GameServiceLauncher.exe"
 A game update or Steam's file check puts the original back. Do this again if the
 anti-cheat window returns.
 
+**Close other EA games first**, Battlefield 6 above all. While EA's anti-cheat
+runs, `dinput8.dll` closes the game at once and says so in
+`bf2042_redirect.log`. It looks only when the game starts, so don't open them
+while you play either. Before you play on EA's own servers, [go back to
+normal](#go-back-to-normal).
+
 **4. Set up Steam**
 
 In the game's **Properties**, pick GE-Proton under **Compatibility**, and put

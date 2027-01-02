@@ -18,6 +18,31 @@ Validate the call site against the supported RAM image:
 python3 dll/tests/verify_launch_check.py
 ```
 
+## Standing in for EA's launcher
+
+EA starts `EAAntiCheat.GameServiceLauncher.exe`, which is replaced by a copy of
+`BF2042.exe`, and keeps its splash up until that program has no window left. So
+in a process with that name the shims do not run the game. They take over at its
+start (RVA `0x12dd1020`), after EA's licence wrapper is done, start the real
+`BF2042.exe`, open and close a small window, and wait for the game to exit. On
+any other build the bytes differ, and the copy runs as the game.
+
+```sh
+python3 dll/tests/verify_launcher.py
+```
+
+## Keeping away from EA's anti-cheat
+
+Before changing anything, the shims end their process when
+`eaanticheat.gameservice.exe` is running, as it is next to other EA games such
+as Battlefield 6, or when they are in EA's own launcher. This only looks when
+the game starts, and it is no promise against a ban: remove `dinput8.dll` and
+put EA's launcher back before playing on EA's servers.
+
+```sh
+python3 dll/tests/verify_guard.py
+```
+
 ## Logging in without the EA app's code
 
 With `BF2042_REDIRECT` set, a player's game logs in to the private server with a

@@ -5,7 +5,9 @@
 
 #include "bf2042_cfg.h"
 #include "bf2042_cores.h"
+#include "bf2042_guard.h"
 #include "bf2042_launch.h"
+#include "bf2042_launcher.h"
 
 #ifdef _WIN64
 #define PATCH_LEN 12
@@ -622,6 +624,8 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID r) {
     (void)r;
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
+        stop_near_anticheat(rlog);
+        if (become_launcher()) return TRUE;
         pin_server();
         install_thread_slots();
         install_mods();

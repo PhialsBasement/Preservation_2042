@@ -1,7 +1,9 @@
 #include <windows.h>
 #include <string.h>
 
+#include "bf2042_guard.h"
 #include "bf2042_launch.h"
+#include "bf2042_launcher.h"
 
 static HMODULE g_real;
 
@@ -63,6 +65,8 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(h);
+        stop_near_anticheat(NULL);
+        if (become_launcher()) return TRUE;
         patch_launch_check();
     }
     return TRUE;
