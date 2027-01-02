@@ -82,6 +82,23 @@ class Arenas(unittest.TestCase):
             arena.encode("# a note\n\nIsCoop = true  # yes\n"),
             arena.encode("IsCoop=true"))
 
+    def test_a_setting_that_is_no_mutator_goes_behind_the_arena(self):
+        usual = arena.named("breakthrough")
+        raw = arena.encode(arena.decode(usual) + "PreroundVersion = 1\n")
+        # what the game reads is the same. field 15 is for the DLL
+        self.assertEqual(raw, usual + bytes.fromhex(
+            "7a0a0a08089cf181f2021801"))
+        self.assertTrue(arena.decode(raw).endswith("\nPreroundVersion = 1\n"))
+        self.assertEqual(arena.encode(arena.decode(raw)), raw)
+        self.refused("PreroundVersion = 1", "no mutators")
+        self.refused("IsCoop = true\nPreroundVersion = long", "whole number")
+        every = [known for known in arena.definitions().values()
+                 if known.more]
+        self.assertGreater(len(every), arena.MAX_MORE)
+        self.refused("IsCoop = true\n" + "\n".join(
+            f"{known.name} = {'true' if known.kind == 'bool' else 1}"
+            for known in every), "the DLL takes 16")
+
     def test_mistakes_are_named_with_their_line(self):
         self.refused("IsCoop = true\nIsCop = true", "line 2: no setting")
         self.refused("iscoop = true", "did you mean IsCoop")

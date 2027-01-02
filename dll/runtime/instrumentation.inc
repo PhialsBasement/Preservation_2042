@@ -151,6 +151,7 @@ static void ArenaFeedJob(void) {
     }
     uint64_t sub = obj + 8, vt = *(uint64_t *)sub;
     uint64_t cb = (uint64_t)ImgAddr(RVA_ARENA_CB);
+    if (g_morePlayerCb) cb = (uint64_t)(void *)&MorePlayerCb;
     if (!DsReadable((void *)vt, 8) || *(uint64_t *)vt != cb) {
         PLog("arena: subscriber %p callback is not %p", (void *)sub,
              (void *)cb);
@@ -178,6 +179,7 @@ static DWORD WINAPI ArenaFeedThread(LPVOID param) {
         if (!stub) return 0;
     }
     if (!stub) { PLog("arena: join handler never matched"); return 0; }
+    MoreInstallPlayer();
     uint64_t seen = 0;
     for (;;) {
         Sleep(100);

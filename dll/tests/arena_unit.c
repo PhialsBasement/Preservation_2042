@@ -16,6 +16,7 @@ typedef void (*MsgPost)(uint64_t mgr, uint64_t msg, float delay);
 
 static char g_last[512];
 static int g_posts, g_applies, g_resets, g_unreadable;
+static uint32_t g_appliedLen;
 
 static void PLog(const char *fmt, ...) {
     va_list ap;
@@ -31,7 +32,8 @@ static int CanRead(const void *p, size_t n) {
 }
 static int g_released;
 static void BotsRelease(void) { g_released++; }
-static void RefreshRanges(void) {}
+static int g_scans;
+static void RefreshRanges(void) { g_scans++; }
 static void RInit(Resp *r) { r->buf = ""; r->len = 0; }
 static void RFree(Resp *r) { (void)r; }
 static int RunOnGameThread(Resp *r, void (*job)(void), int ms) {
@@ -72,7 +74,8 @@ static void GameReset(void) {
 }
 static void Apply(uint64_t sub, const char *name, const uint8_t *data,
                   uint32_t len) {
-    (void)data; (void)len;
+    (void)data;
+    g_appliedLen = len;
     if (sub != (uint64_t)g_obj + 8 || strcmp(name, "GameArenaStream"))
         exit(20);
     g_applies++;
@@ -82,7 +85,7 @@ static uint64_t Alloc(uint64_t size, uint64_t arena) {
     return size == MUTATOR_MSG_SIZE && arena == g_heap ? (uint64_t)g_msg : 0;
 }
 /* a player's connection and the engine's file sender on it */
-static uint64_t g_conn[0xa200 / 8], g_slot;
+static uint64_t g_conn[0xa200 / 8], g_slot, g_streamSlot;
 static uint8_t g_sent[ARENA_MAX];
 static uint32_t g_sentLen;
 static int g_announced, g_queued, g_started, g_closed;
@@ -121,6 +124,7 @@ static uint64_t ImgAddr(uint64_t rva) {
     case RVA_MUTATORS: return (uint64_t)&g_regAt;
     case RVA_MUTATOR_RESET: return (uint64_t)g_resetCode;
     case RVA_ARENA_CB: return (uint64_t)&Apply;
+    case RVA_ARENA_VT_CB: return (uint64_t)&g_streamSlot;
     case RVA_MSG_ALLOC: return (uint64_t)&Alloc;
     case RVA_MSG_POST: return (uint64_t)&Post;
     case RVA_MUTATOR_MSG_CTOR: return (uint64_t)&MsgCtor;
@@ -216,6 +220,120 @@ static void LevelCommand(const char *hex) {
     SwapStep(0, "Lvl/B");
     Check(g_swapState == SWAP_NONE && strstr(g_last, "loaded in"),
           "loaded once the new map is up");
+}
+
+static float AsFloat(uint32_t raw) {
+    float f;
+    memcpy(&f, &raw, 4);
+    return f;
+}
+
+/* settings that are not mutators, in a field behind the Arena */
+static void MoreSettings(const char *hex) {
+    enum { VERSION = 15000, INTRO = 15001, FOOT = 15002, OTHER = 15003 };
+    static uint8_t data[ARENA_MAX];
+    static uint64_t list2[ENTRIES], values2[ENTRIES][2];
+    static uint32_t data2[ENTRIES];
+    static char file[ARENA_MAX * 2 + 2];
+    static const struct { int at; uint32_t id, type, value; } OWN[] = {
+        {VERSION, 0x2e40789c, MUTATOR_INT, 2},
+        {INTRO, 0x0451f675, MUTATOR_BOOL, 0xaabbcc01},
+        {FOOT, 0x8d1ccae9, MUTATOR_FLOAT, 0x41100000},
+        {OTHER, 0x7b92c8ea, MUTATOR_INT, 77},
+    };
+    for (int i = 0; i < 4; i++) {
+        *(uint32_t *)(g_defs[OWN[i].at] + DEF_ID) = OWN[i].id;
+        *(uint32_t *)(g_defs[OWN[i].at] + DEF_TYPE) = OWN[i].type;
+        g_data[OWN[i].at] = OWN[i].value;
+    }
+    FILE *f = fopen("more.hex", "r");
+    if (!f) exit(4);
+    uint32_t len = ArenaReadHex(f, data, sizeof data);
+    fclose(f);
+    for (uint32_t i = 0; i < len; i++) sprintf(file + 2 * i, "%02x", data[i]);
+    uint32_t cut = MoreCut(data, len);
+    Check(cut > 20 && cut < len && data[cut] == MORE_TAG,
+          "the game's part ends where the other settings begin");
+    for (uint32_t n = 0; n < len; n++) {
+        static MoreSetting out[MORE_MOST];
+        if (MoreCut(data, n) > n || MoreParse(data, n, out) > MORE_MOST)
+            exit(26);
+    }
+    Check(1, "cut short anywhere: no harm");
+
+    int applied = g_applies, posts = g_posts;
+    WriteServerFile("Lvl/A", file);
+    ArenaServerPrepare("Lvl/A", "GameMode=Breakthrough0");
+    Check(g_applies == applied + 1 && g_appliedLen == cut,
+          "the game is given its own part only");
+    Check(g_data[VERSION] == 1, "a whole number is set");
+    Check(g_data[INTRO] == 0xaabbcc00, "a yes or no sets its one byte");
+    Check(AsFloat(g_data[FOOT]) == 2.5f, "a fraction is set");
+    Check(g_data[OTHER] == 77, "one of another type is left alone");
+    Check(g_posts == posts, "nothing to announce before the load");
+    ArenaServerGuard();
+    Check(g_posts == posts, "guard: nothing to do");
+
+    /* the level load builds the registry again, elsewhere */
+    for (int i = 0; i < ENTRIES; i++) {
+        list2[i] = g_defList[i];
+        data2[i] = g_data[i];
+        values2[i][1] = (uint64_t)&data2[i];
+    }
+    for (int i = 0; i < 4; i++) data2[OWN[i].at] = OWN[i].value;
+    g_defObj[1] = (uint64_t)list2;
+    g_defObj[2] = (uint64_t)(list2 + ENTRIES);
+    g_valObj[1] = (uint64_t)values2;
+    Sleep(MORE_SCAN_MS + 50);
+    ArenaServerGuard();
+    Check(data2[VERSION] == 1 && data2[INTRO] == 0xaabbcc00 &&
+          g_posts == posts + 1, "a registry built again gets them too");
+    g_unreadable = 1;
+    ArenaServerGuard();
+    g_unreadable = 0;
+    ArenaServerVerify("loaded");
+    Check(data2[VERSION] == 1, "unreadable: left alone");
+    /* two of them will never be found, and the rest is held all the same */
+    data2[VERSION] = 2;
+    ArenaServerGuard();
+    Check(data2[VERSION] == 1, "held at once, whatever else is missing");
+    int scans = g_scans;
+    for (int i = 0; i < 20; i++) { Sleep(50); ArenaServerGuard(); }
+    Check(g_scans > scans && g_scans <= scans + 5,
+          "the missing ones are looked for");
+    g_moreMissed = MORE_SOON;
+    scans = g_scans;
+    for (int i = 0; i < 20; i++) { Sleep(50); ArenaServerGuard(); }
+    Check(g_scans <= scans + 1, "but not all the time");
+
+    WriteServerFile("Lvl/A", hex);
+    ArenaServerPrepare("Lvl/A", "GameMode=Breakthrough0");
+    Check(data2[VERSION] == 2 && data2[INTRO] == 0xaabbcc01 &&
+          data2[FOOT] == 0x41100000, "the next match has the game's own");
+    Check(!g_moreCount && g_appliedLen == cut, "a plain Arena is whole");
+    WriteServerFile("Lvl/A", file);
+    ArenaServerPrepare("Lvl/A", "GameMode=Breakthrough0");
+    WriteServerFile("Lvl/A", "");
+    ArenaServerPrepare("Lvl/A", "GameMode=Breakthrough0");
+    Check(data2[VERSION] == 2 && !g_srvArenaOn, "no Arena: the same");
+
+    /* the player's side, out of the stream */
+    g_streamSlot = 5;
+    MoreInstallPlayer();
+    Check(g_streamSlot == 5 && !g_morePlayerCb,
+          "an unexpected callback is left alone");
+    g_streamSlot = (uint64_t)&Apply;
+    MoreInstallPlayer();
+    Check(g_streamSlot == (uint64_t)(void *)&MorePlayerCb, "installed");
+    ((ArenaCbFn)g_streamSlot)((uint64_t)g_obj + 8, ARENA_STREAM, data, len);
+    Check(g_appliedLen == cut && data2[VERSION] == 1,
+          "player: both parts out of one stream");
+    data2[VERSION] = 2;
+    Sleep(400);
+    Check(data2[VERSION] == 1, "player: held while the level loads");
+    ((ArenaCbFn)g_streamSlot)((uint64_t)g_obj + 8, ARENA_STREAM, data, cut);
+    Check(g_appliedLen == cut && data2[VERSION] == 2,
+          "player: the next match without them is as it was");
 }
 
 int main(int argc, char **argv) {
@@ -338,6 +456,7 @@ int main(int argc, char **argv) {
     Check(g_sentLen == len && !memcmp(g_sent, raw, len),
           "the player is sent the same bytes EA sent");
     LevelCommand(hex);
+    MoreSettings(hex);
     puts("PASS: server Arena");
     return 0;
 }

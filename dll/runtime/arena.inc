@@ -157,6 +157,8 @@ static int ArenaIds(const uint8_t *data, uint32_t len, uint32_t *ids,
     return n;
 }
 
+#include "arena_more.inc"
+
 /* how many of the Arena's plain settings the registry has, and a
    sum of their values, so a wipe shows. -1 when unreadable */
 static int MutatorSurvey(const uint32_t *ids, int count, uint32_t *sum) {
@@ -239,19 +241,22 @@ static void ArenaServerJob(void) {
         if (g_srvArenaOn && ArenaBlockReset(0))
             ((MutatorResetFn)ImgAddr(RVA_MUTATOR_RESET))(
                 obj + ARENA_MUTATORS);
-        ((ArenaCbFn)ImgAddr(RVA_ARENA_CB))(obj + 8, ARENA_STREAM,
-                                           g_srvArena, g_srvArenaLen);
+        ((ArenaCbFn)ImgAddr(RVA_ARENA_CB))(
+            obj + 8, ARENA_STREAM, g_srvArena,
+            MoreCut(g_srvArena, g_srvArenaLen));
         g_srvArenaOn = 1;
         g_srvIdCount = ArenaIds(g_srvArena, g_srvArenaLen, g_srvIds,
                                 ARENA_IDS_MOST);
         PLog("arena: server applied %d settings, %d readable back",
              g_srvIdCount,
              MutatorSurvey(g_srvIds, g_srvIdCount, &g_srvArenaSum));
+        MoreTake(g_srvArena, g_srvArenaLen, "server");
         ArenaBlockReset(1);
         return;
     }
     if (!ArenaBlockReset(0)) return;
     ((MutatorResetFn)ImgAddr(RVA_MUTATOR_RESET))(obj + ARENA_MUTATORS);
+    MoreTake(NULL, 0, "server");
     g_srvArenaOn = 0;
     PLog("arena: server back to defaults");
 }
@@ -458,6 +463,7 @@ static void ArenaNotifyServer(void) {
 static void ArenaServerGuard(void) {
     static ULONGLONG last;
     if (!g_srvArenaOn) return;
+    if (MoreHold("server")) ArenaNotifyServer();
     uint32_t sum = 0;
     ULONGLONG now = GetTickCount64();
     int found = MutatorSurvey(g_srvIds, g_srvIdCount, &sum);
@@ -476,6 +482,7 @@ static void ArenaServerGuard(void) {
    applied is still there, as a last resort */
 static void ArenaServerVerify(const char *when) {
     if (!g_srvArenaOn) return;
+    if (MoreHold("server")) ArenaNotifyServer();
     uint32_t sum = 0;
     int found = MutatorSurvey(g_srvIds, g_srvIdCount, &sum);
     if (found < 0) {

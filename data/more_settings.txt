@@ -1,0 +1,42 @@
+# Settings of the start of a match that are not mutators: id, type,
+# name, and the value the game has for it, read from its own data
+# (gameremixer/grx_gamemodes, grx_season01). An Arena names them like
+# any other. V1 and V2 are the long and the short start, and
+# PreroundVersion picks one of the two.
+0x93553d97 bool BT_Preround_InitialDeployEnabled true
+0x41c7b15b bool BT_Preround_InsertionEnabled true
+0x77ddf71f bool Conquest_Preround_Enabled true
+0x658c8e09 bool Conquest_Preround_InitialDeployEnabled true
+0x3252a60e bool Conquest_Preround_InsertionEnabled true
+0x7b92c8ea float InitialDeploy_Duration_V1 30
+0x50c66183 float InitialDeploy_Duration_V2 20
+0x53126e6a float InitialDeploy_HoldSpawned_Duration_V1 9
+0xf03abd52 float InitialDeploy_HoldSpawned_Duration_V2 0
+0x624d33fe bool InitialDeploy_ShowGameModeObjective_V1 false
+0xb3dc5951 bool InitialDeploy_ShowGameModeObjective_V2 true
+0x0451f675 bool InitialDeploy_UseLongIntro_V1 true
+0x854ef87c bool InitialDeploy_UseLongIntro_V2 false
+0xfb626a0c float Insertion_DefenderIntro_Duration_V2 5.4
+0x333a1938 bool Insertion_ForceDeploy_V1 true
+0x6ee331f7 bool Insertion_ForceDeploy_V2 false
+0xa1af69ab float Insertion_InVehicle_Duration_V1 3
+0x903a1303 float Insertion_InVehicle_Duration_V2 4.2
+0x8d1ccae9 float Insertion_OnFoot_Duration_V1 9
+0x5ec5ea69 float Insertion_OnFoot_Duration_V2 4.2
+0x5417a05a bool Insertion_OnFoot_Enable3PCamera_V1 false
+0xcbcfc512 bool Insertion_OnFoot_Enable3PCamera_V2 false
+0xa7e47e5d bool Lobby_FillServerInSquadIntro_V1 true
+0x9650a55f bool Lobby_FillServerInSquadIntro_V2 false
+0x23ca9990 float Lobby_MapBriefing_Duration_V1 16
+0x7d8fd808 float Lobby_MapBriefing_Duration_V2 16
+0x93029ef4 bool Lobby_SoldierSetupEnabled_V1 false
+0xf27a993a bool Lobby_SoldierSetupEnabled_V2 true
+0x49f62e92 float Lobby_SoldierSetup_Duration_V1 5
+0x0a116c07 float Lobby_SoldierSetup_Duration_V2 5
+0x5de41759 float Lobby_SquadIntro_Duration_V1 6
+0x657d3bb0 float Lobby_SquadIntro_Duration_V2 6
+0x9680bb9a float Lobby_SquadPreview_Duration_V1 8
+0x1d92f628 float Lobby_SquadPreview_Duration_V2 10
+0x86da05e0 int NumberOfEstablishingShots_GEN4 2
+0x0c6f2b09 int NumberOfEstablishingShots_GEN5 2
+0x2e40789c int PreroundVersion 2

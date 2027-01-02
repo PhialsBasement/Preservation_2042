@@ -19,6 +19,10 @@ id up and writes the value without comparing types, so a wrong one
 could write bad data: everything here is checked against that list
 before it is encoded.
 
+The game has other settings too, which its own Arenas cannot carry.
+Those in data/more_settings.txt can be written here all the same,
+and the DLL takes care of them.
+
 An Arena replaces the one before it, so it has to carry every
 setting the match needs.
 """
@@ -33,9 +37,13 @@ from ..paths import DATA
 from ..protobuf.codec import Field, Message, WireType
 
 MUTATORS = DATA / "mutators.txt"
+# settings the game has beside its mutators. an Arena cannot carry
+# those, so they go in a field behind it that only the DLL reads
+MORE = DATA / "more_settings.txt"
 ARENAS = DATA / "arena"
 # the DLL reads no more than this
 MAX_BYTES = 4096
+MAX_MORE = 16
 # every per team value EA sent was sized 3
 TEAM_SLOTS = 3
 MAX_SLOTS = 256
@@ -45,6 +53,7 @@ SLOTS_NOTE =re.compile(r"\((\d+) slots\)$")
 
 # StreamedArena and StreamedMutator field numbers
 ARENA_MUTATORS = 1
+ARENA_MORE = 15
 LIST_ENTRY = 1
 MUTATOR_ID = 1
 # EA's server closed every Arena with this
@@ -71,6 +80,7 @@ class Definition:
     ident: int
     kind: str
     name: str
+    more: bool = False
 
 
 @functools.lru_cache
@@ -84,6 +94,13 @@ def definitions() -> dict:
         if kind not in VALUE_FIELDS:
             raise ArenaError(f"{name} has unknown type {kind}")
         found[int(ident, 16)] = Definition(int(ident, 16), kind, name)
+    for line in MORE.read_text().splitlines():
+        if line.strip() == "" or line.startswith("#"):
+            continue
+        ident, kind, name, _ = line.split()
+        if kind not in SCALARS or int(ident, 16) in found:
+            raise ArenaError(f"{name} cannot be a setting of its own")
+        found[int(ident, 16)] = Definition(int(ident, 16), kind, name, True)
     return found
 
 
@@ -187,7 +204,7 @@ def _encode_setting(definition: Definition, text: str) -> Field:
 
 def encode(text: str) -> bytes:
     """An Arena's text as the bytes the game reads."""
-    entries, seen = [], set()
+    entries, more, seen = [], [], set()
     for number, line in enumerate(text.splitlines(), 1):
         line = line.partition("#")[0].strip()
         if line == "":
@@ -199,15 +216,23 @@ def encode(text: str) -> bytes:
             definition = resolve(name)
             if definition.ident in seen:
                 raise ArenaError(f"{name} is set twice")
-            entries.append(_encode_setting(definition, value))
+            (more if definition.more else entries).append(
+                _encode_setting(definition, value))
         except ArenaError as error:
             raise ArenaError(f"line {number}: {error}") from None
         seen.add(definition.ident)
     if entries == []:
-        raise ArenaError("no settings in it")
-    raw = Message([Field(ARENA_MUTATORS, WireType.LENGTH,
-                         Message(entries).to_bytes()),
-                   ARENA_END]).to_bytes()
+        raise ArenaError("no mutators in it, and the game needs some"
+                         if more else "no settings in it")
+    if len(more) > MAX_MORE:
+        raise ArenaError(f"{len(more)} settings that are not mutators, "
+                         f"the DLL takes {MAX_MORE}")
+    parts = [Field(ARENA_MUTATORS, WireType.LENGTH,
+                   Message(entries).to_bytes()), ARENA_END]
+    if more:
+        parts.append(Field(ARENA_MORE, WireType.LENGTH,
+                           Message(more).to_bytes()))
+    raw = Message(parts).to_bytes()
     if len(raw) > MAX_BYTES:
         raise ArenaError(f"{len(raw)} bytes, the DLL reads {MAX_BYTES}")
     return raw
@@ -243,7 +268,11 @@ def decode(raw: bytes) -> str:
     known = definitions()
     names = [d.name for d in known.values()]
     lines = []
-    for entry in Message.parse(raw).message(ARENA_MUTATORS).fields:
+    whole = Message.parse(raw)
+    entries = list(whole.message(ARENA_MUTATORS).fields)
+    if whole.get(ARENA_MORE):
+        entries += whole.message(ARENA_MORE).fields
+    for entry in entries:
         body = Message.parse(entry.value)
         ident = body.first(MUTATOR_ID, 0)
         if ident not in known:

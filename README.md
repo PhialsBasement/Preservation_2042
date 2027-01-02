@@ -276,6 +276,17 @@ A per team setting is the value for every team, then any team that differs.
 Edit a file and the next match uses it, with no restart. A mistake is reported
 with its line, and the file is left out until it is fixed.
 
+The game still has the longer match start of its first seasons, with the camera
+shots of the map, the squad intro and the ride in. This line in a mode's file
+brings it back:
+
+```
+PreroundVersion = 1
+```
+
+It is one of the settings in `data/more_settings.txt`, which are not part of
+EA's Arenas. The DLL sets those, so the players need the current one as well.
+
 ```
 python3 -m tools.build_arena                 check every file
 python3 -m tools.build_arena --find squad    settings by name

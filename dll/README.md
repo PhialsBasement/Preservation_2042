@@ -267,6 +267,7 @@ The Makefile tracks every module and the configuration header as dependencies.
 | `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
 | `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
 | `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |
+| `runtime/arena_more.inc` | The settings in an Arena that are not mutators (`data/more_settings.txt`): written into the game's own table, on the server and on the player's side, and put back for the next match |
 | `shim/native_server.inc`, `runtime/native_server.inc` | The server start without a client, and creating and reloading its match server |
 | `bf2042_cores.h` | Which CPU threads the server takes, shared by both DLLs |
 | `runtime/instrumentation.inc`, `certificate.inc` | Automatic game hooks and certificate patch |
