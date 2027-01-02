@@ -77,7 +77,10 @@ python3 dll/tests/verify_mods.py
 A match can bring a script along, behind its Arena. The DLL takes it off and runs
 it with LuaJIT on the server's own frame (`runtime/script.inc`). Actions, values,
 events and enums are looked up by name in the game's Portal engine
-(`runtime/script_engine.inc`), so none has code of its own. How to write one is in
+(`runtime/script_engine.inc`), so none has code of its own. Scores are the
+exception outside of Portal, where its engine knows nothing of them: a team's are
+its tickets, and a player's the number the mode ranks squads by
+(`runtime/player_score.inc`). How to write a script is in
 [scripting/README.md](../scripting/README.md).
 
 [LuaJIT](https://luajit.org) (MIT, Copyright (C) 2005-2026 Mike Pall) is built
@@ -294,6 +297,8 @@ The Makefile tracks every module and the configuration header as dependencies.
 | `repl/transport.inc`, `lifecycle.inc` | TCP sessions and DLL startup |
 | `runtime/hosting.inc`, `local_server.inc`, `players.inc`, `host_commands.inc` | Local hosting and player/bot management |
 | `runtime/score.inc`, `score_set.inc` | The teams' tickets and the time left, and a command to change the tickets |
+| `runtime/script.inc`, `script_engine.inc`, `script_prelude.lua` | Match scripts: LuaJIT, the calls into the game's Portal engine, and what every script starts with |
+| `runtime/player_score.inc` | A player's score outside of Portal |
 | `runtime/game_thread.inc` | Game-thread jobs and runtime capture observer |
 | `runtime/blaze*.inc`, `process.inc`, `announcer.inc` | Dedicated-server lifecycle, child processes and discovery |
 | `runtime/arena.inc` | The match Arena: applied on the server copy before a load when the mode has its own, checked again after. Also picks one for an admin's level change |

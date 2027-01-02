@@ -26,7 +26,10 @@ python3 -m tools.rcon --port 27280 'level MP_Orbital ModBuilderCustom0 launch'
 One named after a playlist or mode, such as `modbuildercustom`, `conquest` or
 `breakthrough`, starts by itself. `script reload` runs a newly built script in the match that is on.
 
-## Check what works
+## Examples
+
+`launch` throws everyone who deploys into the air, and is a short one to start
+from. The other two check what works.
 
 `selftest` runs the game's actions on bots and logs which ones changed something:
 
@@ -35,6 +38,9 @@ python3 -m tools.rcon --port 27280 'level MP_Orbital Conquest0 selftest'
 ```
 
 The results are in `bf2042_repl_server.log` in the game folder, as `script: check`.
+
+`playertest` does it to the first player who deploys, one action at a time, and
+says on screen what to look for.
 
 ## Good to know
 

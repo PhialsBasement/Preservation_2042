@@ -4,7 +4,9 @@ EA's anti-cheat locked Linux out of Battlefield 2042. This runs the game against
 your own server instead, with the anti-cheat out of the way: 64 against 64 with
 bots, by yourself or with friends. XP, unlocks and stats are saved on your PC.
 
-It also keeps the game playable once EA retires its own servers.
+It also keeps the game playable once EA retires its own servers, and lets you
+[script your matches](#script-a-match) and play on [maps of your
+own](#mod-the-game). It works [on Windows](#windows) too.
 
 - **Private servers only.** It does nothing for EA's official servers, so keep
   these files out of them.
@@ -226,8 +228,21 @@ Then clear the launch options and let Steam verify the game's files.
   the game and its server are doing. The `2042cap-*.bin` files there are
   recordings of a session, safe to delete.
 
-Windows uses the same files and needs no launch option. This release has only
-been played on Linux.
+- **A match stays black or never starts:** `BF2042_REDIRECT` has to fit the
+  `--advertise` address. It is `1` for `https://127.0.0.1`, and otherwise the
+  same address, such as `192.168.1.50`.
+- **The first match on a map takes a while:** the server loads the map when you
+  queue, which can take around 40 seconds.
+
+### Windows
+
+Windows uses the same files and the same steps, without step 4. Copy the files
+in the Explorer, and start the server without `sudo`, with
+`.venv\Scripts\python` in place of `.venv/bin/python`. Keep the copy of `BF2042.exe` from step 3: the game also needs it
+there to close EA's splash. Don't uninstall EA's anti-cheat.
+
+It has only been tried on Windows 10 with the Steam version. The EA App version
+should work the same way, but nobody has confirmed it yet.
 
 ## Host matches
 
@@ -287,11 +302,28 @@ needs. The format is described in `server/content/arena.py`.
 
 ## Script a match
 
-A match can run a script of yours on the match server: react to kills, captured
-flags and deploys, move, heal, arm or kill players, set scores, hand over flags
-and show messages. It is TypeScript or Lua with the actions of the game's own
-Portal. It works in Portal modes, and with a mod in Conquest and Breakthrough, on
-the game's maps and your own. [How to write one](scripting/README.md).
+A match can run a script of yours on the match server, in TypeScript or Lua,
+with the actions of the game's own Portal:
+
+```ts
+export const OnPlayerDied: mod.events.OnPlayerDied = (player, killer) => {
+    mod.ShowNotificationMessage(mod.Message("{} got you", killer), player);
+};
+```
+
+It can react to kills, captured flags and deploys, move, heal, arm or kill
+players, change their class and team, set scores and tickets, hand over flags and
+show messages.
+
+| Where | What it needs |
+| --- | --- |
+| Portal modes | nothing more |
+| Conquest and Breakthrough on the game's maps | a mod from `bf2042-scripting` |
+| A map of your own | `"scripts": true` in its plan |
+
+Everyone who plays needs the same mod or map as the server. Scripts are new: they
+have been played in Conquest on Orbital and in Breakthrough on a map of our own,
+with one player and bots. [How to write one](scripting/README.md).
 
 ## Use the web panel
 
@@ -356,7 +388,7 @@ internet all the same. `--panel-port 0` turns the panel off.
 
 *A new map with its own place in the menu, in the real game.*
 
-[bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) has three
+[bf2042-explorer](https://github.com/PhialsBasement/bf2042-explorer) has four
 programs, ready built for Windows and Linux on its
 [releases page](https://github.com/PhialsBasement/bf2042-explorer/releases) and
 on [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/11):
@@ -486,6 +518,7 @@ ASLR off, so those stay written down where they are used.
 ```
 data/players.json    which account owns which seat, and its name
 data/careers/        one file per persona: rank, wallet, kits, stats
+data/matches.json    the matches played here, for the web panel
 ```
 
 A career is loaded at Blaze login, written when it changes, and
@@ -512,6 +545,8 @@ python3 -m tools.verify_records     the preserved content archive
 python3 -m tools.verify_arenas      the match Arena files
 python3 -m tools.verify_sides       changing sides, and players against bots
 python3 -m tools.verify_panel       the web panel
+python3 -m tools.verify_experiences scripts on their way to the match server
+python3 -m tools.verify_own_maps    maps from mods in the menu
 ```
 
 `roundtrip`, `verify_gamemanager`, `verify_login`, `verify_party` and a few
@@ -535,7 +570,8 @@ The client boots to a populated menu, matchmakes, and plays a match on
 a dedicated server running as a second copy of the game. Progression is
 kept between runs. Breakthrough, Conquest and Rush have been played with bots
 on the server that starts without a client, and it takes one match after
-another. A match played to its natural end on that server is untested, and so
+another. Match scripts and maps made from scratch have been played there too.
+A match played to its natural end on that server is untested, and so
 are bots in Portal's Team Deathmatch.
 
 ## Licence
