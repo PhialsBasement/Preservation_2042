@@ -224,7 +224,7 @@ int main(void) {
     WaitForMultipleObjects(2, two, TRUE, INFINITE);
     assert(g_scoreMade == before + 40000);
     SAYS("score", "team 1: 250 of 300\nleft 4961\n");
-    assert(strstr(Ask("help"), "\nscore\n"));
+    assert(strstr(Ask("help"), "\nscore "));
     puts("PASS: score finds the counters, and forgets the ones that are gone");
     return 0;
 }
