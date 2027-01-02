@@ -309,7 +309,7 @@ class PanelService:
         rules_file = self._rules_file(game, mode)
         tell = self.backend if game is not None else self.game
         # one that is not signed in asks for its rules all the same
-        with self.world.lock, commands.loading(self.world, None, level):
+        with commands.loading(self.world, None, level):
             said = tell(peer, " ".join(filter(None, (
                 "level", level, mode, rules_file))), name)
             if rules_file and "nothing changed" in said:

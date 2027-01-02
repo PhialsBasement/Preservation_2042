@@ -15,6 +15,7 @@ from server.blaze import gamemanager
 from server.blaze.gamemanager import changed_arena, full_team, own_arena
 from server.content import arena
 from server.model.picks import rules_for
+from server.panel import PanelService
 from tools import verify_multiplayer as base
 from tools.verify_dedicated import first_mix
 
@@ -378,6 +379,40 @@ class TwoServers(Two):
         raw, _ = own_arena(self.world, game)
         return dict(line.split(" = ", 1) for line in
                     arena.decode(bytes.fromhex(raw)).splitlines())
+
+    def test_a_slow_load_holds_up_the_next_load_and_no_player(self):
+        asked, answer = threading.Event(), threading.Event()
+        at_once = self.here.answer
+
+        def slowly(line):
+            if line.startswith("level"):
+                asked.set()
+                answer.wait(4)
+            return at_once(line)
+        self.here.answer = slowly
+        first = threading.Thread(
+            target=PanelService(self.world).post_level, args=(
+                {"server": "box", "level": "MP_Ridge", "mode": "Rush"},
+                "127.0.0.1"))
+        second = threading.Thread(
+            target=self.tell, args=("level box-2 MP_Orbital Rush",))
+        first.start()
+        self.assertTrue(asked.wait(4), "the first server is told to load")
+        # every call a player's game makes takes this lock
+        free = self.world.lock.acquire(timeout=1)
+        if free:
+            self.world.lock.release()
+        second.start()
+        second.join(0.3)
+        meanwhile, told = self.world.loading, list(self.there.heard)
+        answer.set()
+        first.join(9)
+        second.join(9)
+        self.assertTrue(free, "players wait for the game server")
+        self.assertEqual(meanwhile, (self.one, "MP_Ridge"))
+        self.assertEqual(told, [], "two loads at the same time")
+        self.assertEqual(self.there.heard, ["level MP_Orbital Rush"])
+        self.assertEqual(self.world.loading, (None, ""))
 
     def test_versus_on_one_moves_nobody_on_the_other(self):
         alice = self.plays("Alice", self.a, self.one, self.rush)

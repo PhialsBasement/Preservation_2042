@@ -70,7 +70,7 @@ def run(world, line: str, actor: str = "rcon", state: dict = None) -> str:
         return f"unknown command {name!r}, try help"
     if len(args) < found.needs:
         return f"usage: {found.usage}"
-    lock = getattr(world, "lock", None)
+    lock = getattr(world, "admin_lock", None)
     try:
         if lock is not None:
             with lock:
@@ -210,13 +210,15 @@ def loading(world, game, level: str):
     """Around telling a game server to load a map.
 
     It asks for the rules of the new mode before it answers, and then
-    they have to be this server's, for that map.
+    they have to be this server's, for that map. So only one load runs
+    at a time.
     """
-    before, world.loading = world.loading, (game, level)
-    try:
-        yield
-    finally:
-        world.loading = before
+    with world.admin_lock:
+        before, world.loading = world.loading, (game, level)
+        try:
+            yield
+        finally:
+            world.loading = before
 
 
 def match_server(listed, text: str):

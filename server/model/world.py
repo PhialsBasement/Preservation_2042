@@ -150,6 +150,9 @@ class World:
     # the match that an admin is loading a map in, and that map. the
     # game server asks for the rules while it is being told
     loading: tuple = (None, "")
+    # one admin command at a time. apart from `lock`, which every call
+    # of every player takes, as a game server can be slow to answer
+    admin_lock: object = field(default_factory=threading.RLock)
     # dedicated server games by id, each with the session hosting it
     dedicated_servers: dict = field(default_factory=dict)
     next_server_index: int = 0
