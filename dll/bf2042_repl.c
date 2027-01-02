@@ -59,5 +59,6 @@
 #include "repl/hook_commands.inc"
 #include "repl/commands.inc"
 #include "repl/transport.inc"
+#include "runtime/score.inc"
 #include "runtime/admin.inc"
 #include "repl/lifecycle.inc"

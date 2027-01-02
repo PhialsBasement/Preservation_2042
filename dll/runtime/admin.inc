@@ -471,6 +471,7 @@ static void AdminDispatch(const char *line, Resp *r) {
         AdminMinPlayers(r, arg);
     else if (!strncmp(line, "info", verb) && verb == 4) AdminInfo(r);
     else if (!strncmp(line, "bots", verb) && verb == 4) CmdBots(r, line);
+    else if (!strncmp(line, "score", verb) && verb == 5) AdminScore(r, arg);
     else if (!strncmp(line, "roundtime", verb) && verb == 9)
         AdminScale(r, arg, SBF_ROUNDTIME, "roundtime", 1.0f, 1000.0f);
     else if (!strncmp(line, "tickets", verb) && verb == 7)
@@ -484,7 +485,7 @@ static void AdminDispatch(const char *line, Resp *r) {
     else if (!strncmp(line, "help", verb) && verb == 4)
         RAppend(r, "kick <player>\nplayers\nminplayers [n]\n"
                    "bots [count|fill|off]\nlevel <map> [mode] [arena]\nrestart\n"
-                   "shutdown [now]\ninfo\nproxyadd [n]\nproxykick\n"
+                   "shutdown [now]\ninfo\nscore\nproxyadd [n]\nproxykick\n"
                    "Class.Field [value]   any registered setting\n");
     else if (!strncmp(line, "proxyadd", verb) && verb == 8)
         CmdProxyAdd(r, line);
@@ -736,6 +737,7 @@ static void AdminStart(void) {
     }
     g_adminPort = (int)value;
     CfgGet("BF2042_ADMIN_PASS", g_adminPass, sizeof g_adminPass);
+    CreateThread(NULL, 0, ScoreArmThread, NULL, 0, NULL);
     CreateThread(NULL, 0, AdminServe, NULL, 0, NULL);
     (void)0;
 }
