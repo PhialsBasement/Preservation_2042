@@ -358,6 +358,7 @@ on [Nexus Mods](https://www.nexusmods.com/battlefield2042/mods/11):
 | `bf2042-explorer` | searches the game's archives, shows and exports textures, models and sounds |
 | `bf2042-overlays` | installs your mods |
 | `bf2042-map` | makes a new map from a plan, with paths for bots |
+| `bf2042-scripting` | lets match scripts run in modes of the game's own maps |
 
 ### Install a mod
 
