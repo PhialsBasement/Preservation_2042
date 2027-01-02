@@ -54,11 +54,24 @@ label { display: block; }
 .row > label { display: flex; align-items: center; gap: .6rem; }
 .grow { flex: 1 1 12rem; }
 
+/* the two sections */
+#top { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; max-width: 88rem; margin: auto; padding: env(safe-area-inset-top) 1rem 0; }
+#scopes { display: flex; flex: 1 1 100%; }
+#scopes button { flex: 1; min-height: 3.25rem; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .3rem 1.1rem; color: var(--soft);
+  font: 600 1.45rem/1.1 "Barlow Condensed", Barlow, sans-serif; }
+#scopes button[aria-current=true] { color: var(--ink); border-bottom-color: var(--ink); }
+#pick-server { display: flex; flex: 1 1 100%; align-items: center; gap: .8rem; margin-bottom: .6rem; }
+#pick-server select { min-width: 0; flex: 1; text-overflow: ellipsis; }
+#global { background: var(--deck); }
+#global > * { max-width: 88rem; margin: auto; padding-inline: 1rem; }
+#global h1 { padding-top: 1.4rem; font-size: clamp(2.4rem, 9vw, 4rem); line-height: .95; letter-spacing: -.015em; }
+#global p { padding-top: .5rem; padding-bottom: 1.4rem; color: var(--soft); }
+
 /* the match */
 #match { position: relative; overflow: hidden; background: var(--deck); }
 .sky { position: absolute; inset: 0; background: linear-gradient(104deg, var(--m1, #35545f) 0 38%, var(--m2, #2a4651) 38.2% 74%, var(--m3, #42636f) 74.2%); }
 .sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(23 39 46 / .58), rgb(23 39 46 / .86) 62%, var(--night)); }
-.match-in { position: relative; max-width: 88rem; margin: auto; padding: calc(1rem + env(safe-area-inset-top)) 1rem 1.25rem; display: grid; gap: 1.1rem; }
+.match-in { position: relative; max-width: 88rem; margin: auto; padding: 1rem 1rem 1.25rem; display: grid; gap: 1.1rem; }
 .match-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 1rem; align-items: end; }
 #place { padding-right: 5rem; font-size: clamp(2.9rem, 12vw, 6.5rem); line-height: .88; letter-spacing: -.015em; }
 #phase { margin-top: .5rem; font-size: 1.1rem; }
@@ -169,7 +182,12 @@ label { display: block; }
 .preset:has(:checked) { border-left-color: var(--human); background: var(--raise); }
 .preset:has(:checked) span { color: var(--ink); }
 
+/* whose setting it is */
+.origin { justify-content: space-between; border-left: 4px solid var(--line); background: var(--deck); padding: .5rem .9rem; min-height: 3.75rem; }
+.origin.own { border-left-color: var(--human); background: var(--raise); }
+
 /* people */
+.seat { display: flex; flex-wrap: wrap; gap: .7rem 1.5rem; align-items: center; justify-content: space-between; padding: .85rem 1rem; }
 .person { background: var(--deck); border-left: 4px solid var(--line); }
 .person.on { border-left-color: var(--human); }
 .person > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .9rem; padding: .85rem 1rem; cursor: pointer; }
@@ -266,6 +284,12 @@ dialog input:not([type=radio]) { background: #fff; }
 @media (min-width: 62rem) {
   :root { --nav: 0rem; }
   body { padding-bottom: 0; }
+  #top { padding-inline: 2rem; }
+  #scopes, #pick-server { flex: none; }
+  #scopes button { flex: none; }
+  #pick-server { margin: 0 0 0 auto; }
+  #pick-server select { max-width: 30rem; }
+  #global > * { padding-inline: 2rem; }
   .match-in { padding: 2rem 2rem 1.5rem; }
   #place { padding-right: 0; }
   .side.one { padding-right: 1.6rem; }

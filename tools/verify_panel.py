@@ -15,12 +15,13 @@ from server.panel import PanelService, rules
 from server.panel.service import home_name
 from tools import verify_multiplayer as base
 from tools.selfhost import LEVEL_PATHS
-from tools.verify_sides import Match
+from tools.verify_sides import Match, Two, mix_of
 
 
-class Panel(Match):
-    def setUp(self):
-        super().setUp()
+class Browser:
+    """A panel in front of the backend, and somebody using it."""
+
+    def open(self):
         self.addCleanup(setattr, arena, "EDITED", None)
         self.panel = self.serve()
         self.profiles = self.panel.profiles
@@ -47,6 +48,13 @@ class Panel(Match):
     def act(self, who, action, **more):
         return self.ask("/api/profile", {"id": str(who.state.blaze_id),
                                          "action": action, **more})
+
+
+
+class Panel(Browser, Match):
+    def setUp(self):
+        super().setUp()
+        self.open()
 
     # ---- who gets in ----
 
@@ -144,7 +152,7 @@ class Panel(Match):
         self.assertEqual(again.listed(), listed)
         self.assertEqual(self.ask("/api/match", {"id": "5"})[0], 404)
         self.assertEqual(self.ask("/api/match", {"id": str(match["id"])})[1],
-                         {"matches": []})
+                         {"matches": [], "running": []})
         self.assertEqual(MatchLog(self.world.matches.path).listed(), [])
 
     def test_every_round_is_a_match_of_its_own(self):
@@ -171,8 +179,10 @@ class Panel(Match):
         self.assertEqual((listed[0]["won"], listed[0]["players"][0]["won"]),
                          (1, True))
         self.assertEqual(log.running(game.game_id)["level"], "MP_Ridge")
-        self.assertEqual(self.ask("/api/match", {"all": True})[1],
-                         {"matches": []})
+        answer = self.ask("/api/match", {"all": True})[1]
+        self.assertEqual(answer["matches"], [])
+        self.assertEqual([(m["level"], m["server"]) for m
+                          in answer["running"]], [("MP_Ridge", "dedicated")])
         # a search called off is not a match, and nor is a party
         log.past.clear()
         game.state = base.GameState.IN_GAME
@@ -259,7 +269,8 @@ class Panel(Match):
         self.auth(alice, "alice-account")
         self.assertEqual(self.act(alice, "remove")[0], 409)
         self.disconnect(alice)
-        self.world.sides[me] = 2
+        host, game = self.pool()
+        game.picks.sides[me] = 2
         self.world.bans.add(me, "Alice", "", "test", EVERYWHERE)
         self.assertIn("ban", self.act(alice, "remove")[1]["error"])
         self.world.bans.remove(me, EVERYWHERE)
@@ -270,7 +281,7 @@ class Panel(Match):
         self.assertIn(str(bob.state.blaze_id),
                       [p["id"] for p in answer["profiles"]])
         self.assertFalse(self.world.careers.file_for(me).exists())
-        self.assertNotIn(me, self.world.sides)
+        self.assertEqual(game.picks.sides, {})
         self.assertNotIn(me, [entry.get("persona_id") for entry
                               in self.world.players.accounts.values()])
         # the copies are out of reach of whoever gets the id next
@@ -286,6 +297,7 @@ class Panel(Match):
             self.assertEqual(self.ask(path)[0], 404, path)
 
     def test_odd_requests_are_refused_and_not_fatal(self):
+        self.pool()
         for path, body in (("/api/run", {}), ("/api/run", {"line": "  "}),
                            ("/api/run", {"line": "x" * 999}),
                            ("/api/level", {"level": "MP_A B", "mode": "x"}),
@@ -445,7 +457,7 @@ class Panel(Match):
             recipe = (self.config.game_dir / "bf2042_reset.txt").read_text()
             self.assertTrue(recipe.startswith(LEVEL_PATHS[level]))
             self.assertIn("Breakthrough0", recipe)
-            self.assertEqual(self.world.next_match, ())
+            self.assertEqual(game.picks.next_match, ())
             self.ready(host, game)
             mix, entry = self.agrees(self.told(alice), level, "Breakthrough")
             self.assertEqual(mix.mix_id, queued.mix_id)
@@ -536,7 +548,7 @@ class Panel(Match):
         for bots, kept in ((0, 0), (64, 64), (12, 12)):
             self.ask("/api/versus", {"on": True, "side": 1, "bots": bots,
                                      "players": 2})
-            self.assertEqual(self.world.versus["bots"], kept)
+            self.assertEqual(game.picks.rules["versus"]["bots"], kept)
 
     def test_maps_out_of_mods(self):
         """Listed with the stock ones, and loaded like them."""
@@ -559,12 +571,12 @@ class Panel(Match):
              "modes": []},
             {"id": "MP_One", "name": "One", "like": "mp_ridge",
              "modes": ["ConquestSmall"]}])
+        self.running("Alice")
         self.assertEqual(self.ask("/api/next", {
             "level": "MP_Beach", "mode": "Conquest"})[1],
             {"next": ["MP_Beach", "Conquest"]})
         self.assertEqual(self.ask("/api/next", {
             "level": "MP_Off", "mode": "Conquest"})[0], 400)
-        self.running("Alice")
         self.assertTrue(self.ask("/api/level", {
             "level": "MP_Beach", "mode": "Conquest"})[1]["ok"])
         self.assertIn("level MP_Beach Conquest", self.game.heard[-1])
@@ -594,7 +606,7 @@ class Panel(Match):
                     reply.decode().split()[1]))
                 self.assertEqual(own in text, kept, level)
             self.assertGreaterEqual(len(given), 2)
-            self.assertEqual(self.world.next_level, "")
+            self.assertEqual(self.world.loading, (None, ""))
             given.clear()
 
     def test_a_missing_game_folder_is_said(self):
@@ -632,7 +644,7 @@ class Panel(Match):
                         self.assertIn(f"{name} = ", text)
 
     def test_one_preset_from_a_group(self):
-        picked = self.ask("/api/presets", {"names": [
+        picked = self.ask("/api/presets", {"global": True, "names": [
             "hard", "easy", "storm", "clear", "chaos"]})[1]["presets"]
         self.assertEqual(picked, ["chaos", "storm", "easy"])
 
@@ -651,15 +663,44 @@ class Panel(Match):
         self.assertEqual(arena.named("rush"), before)
 
     def test_presets_reach_the_match(self):
-        self.ask("/api/presets", {"names": ["hardcore"]})
-        self.ask("/api/next", {"level": "MP_Orbital", "mode": "Rush"})
-        host, game, alice = self.running("Alice")
-        self.assertFalse(self.ask("/api/state")[1]["pending"])
+        # there is no server to give its own yet
+        self.assertEqual(self.ask("/api/presets", {
+            "names": ["hardcore"]})[0], 409)
+        self.ask("/api/presets", {"names": ["hardcore"], "global": True})
+        host, game, alice = self.running("Alice", mix_of(
+            self.app.content, "Rush"))
+        state = self.ask("/api/state")[1]
+        self.assertFalse(state["pending"])
+        self.assertEqual(state["inUse"]["presets"], ["hardcore"])
         raw, name = own_arena(self.world, game)
         self.assertIn("DamageMultiplier_PerTeam = 1.5",
                       arena.decode(bytes.fromhex(raw)))
         self.ask("/api/presets", {"names": []})
         self.assertTrue(self.ask("/api/state")[1]["pending"])
+
+    def test_the_same_map_again_is_a_match_with_the_new_rules(self):
+        host, game, alice = self.running("Alice", mix_of(
+            self.app.content, "Rush"))
+        base.send(host, base.GM, 0x03, {"GID": game.game_id, "GSTA": 131})
+        self.report(alice, xp=100)
+        answer, body = self.game.answer, {"level": game.level,
+                                          "mode": game.mode}
+
+        def asks(line):
+            if line.startswith("level "):
+                self.app._arena_reply("rush", "192.0.2.1")
+            return answer(line)
+        self.game.answer = asks
+        self.ask("/api/presets", {"names": ["hardcore"]})
+        state = self.ask("/api/state")[1]
+        self.assertEqual((state["pending"], state["match"]["rules"]),
+                         (True, {"versus": None, "presets": []}))
+        self.assertTrue(self.ask("/api/level", body)[1]["ok"])
+        state = self.ask("/api/state")[1]
+        self.assertEqual((state["pending"], state["match"]["rules"]),
+                         (False, {"versus": None, "presets": ["hardcore"]}))
+        self.assertEqual([m["rules"]["presets"] for m in
+                          self.world.matches.listed()], [[]])
 
     # ---- profiles ----
 
@@ -773,6 +814,106 @@ class Panel(Match):
         career.touch()
         self.act(who, "clear_kits")
         self.assertEqual((career.rank, career.loadouts), (33, {}))
+
+
+class TwoPanels(Browser, Two):
+    """The panel with two servers to pick from."""
+
+    def setUp(self):
+        super().setUp()
+        self.open()
+
+    def state(self, server=""):
+        self.panel.watcher.stale()
+        return self.ask(f"/api/state?server={server}")[1]
+
+    def test_a_change_stays_on_the_picked_server(self):
+        self.assertEqual([x["name"] for x in self.state()["servers"]],
+                         ["box", "box-2"])
+        before = json.dumps(self.state("box"))
+        for path, body in (
+                ("versus", {"on": True, "side": 2, "bots": 9, "players": 3}),
+                ("presets", {"names": ["chaos"]}),
+                ("next", {"level": "MP_Ridge", "mode": "Rush"}),
+                ("level", {"level": "MP_Ridge", "mode": "Rush"}),
+                ("run", {"target": "game", "line": "tickets 2"}),
+                ("run", {"target": "backend", "line": "bots 7"})):
+            status, answer = self.ask(f"/api/{path}",
+                                      {**body, "server": "box-2"})
+            self.assertEqual(status, 200, (path, answer))
+        self.assertEqual(self.here.heard, [])
+        self.assertEqual([line.split()[0] for line in self.there.heard],
+                         ["level", "tickets", "bots"])
+        other = self.state("box-2")
+        self.assertEqual((other["versus"]["side"], other["presets"],
+                          other["next"], other["own"]),
+                         (2, ["chaos"], ["MP_Ridge", "Rush"],
+                          {"versus": True, "presets": True}))
+        after, was = self.state("box"), json.loads(before)
+        for name in ("versus", "presets", "next", "own", "level", "inUse",
+                     "defaults", "roster"):
+            self.assertEqual(after[name], was[name], name)
+
+    def test_the_default_and_the_way_back_to_it(self):
+        def found():
+            return [(state["presets"], state["own"]["presets"]) for state
+                    in map(self.state, ("box", "box-2"))]
+        self.ask("/api/presets", {"names": ["storm"], "global": True})
+        self.assertEqual(found(), [(["storm"], False)] * 2)
+        self.ask("/api/presets", {"names": [], "server": "box"})
+        self.assertEqual(found(), [([], True), (["storm"], False)])
+        self.assertEqual(self.state()["defaults"]["presets"], ["storm"])
+        self.assertEqual([x["own"] for x in self.state()["servers"]],
+                         [["presets"], []])
+        answer = self.ask("/api/presets", {"default": True,
+                                           "server": "box"})[1]
+        self.assertEqual(answer, {"presets": ["storm"]})
+        self.assertEqual(found(), [(["storm"], False)] * 2)
+
+    def test_a_server_that_is_gone_is_not_swapped_for_another(self):
+        self.gone(self.a)
+        # looking shows the one that is left, and says which it is
+        self.assertEqual(self.state("box")["server"], "box-2")
+        for path, body in (
+                ("versus", {"on": True, "side": 2, "bots": 9, "players": 3}),
+                ("presets", {"names": ["chaos"]}),
+                ("next", {"level": "MP_Ridge", "mode": "Rush"}),
+                ("level", {"level": "MP_Ridge", "mode": "Rush"}),
+                ("run", {"target": "game", "line": "shutdown now"})):
+            status, answer = self.ask(f"/api/{path}",
+                                      {**body, "server": "box"})
+            self.assertEqual(status, 409, (path, answer))
+        self.assertEqual(self.there.heard, [])
+        self.assertFalse(self.two.picks)
+
+    def test_with_several_one_has_to_be_named(self):
+        for path, body in (("versus", {"on": False}), ("presets", {}),
+                           ("next", {}), ("run", {"target": "game",
+                                                  "line": "restart"})):
+            self.assertEqual(self.ask(f"/api/{path}", body)[0], 409, path)
+        self.assertEqual(self.here.heard + self.there.heard, [])
+
+    def test_players_and_matches_say_which_server(self):
+        alice = self.plays("Alice", self.a, self.one, self.rush)
+        self.plays("Bob", self.b, self.two, self.siege)
+        for host, game in ((self.a, self.one), (self.b, self.two)):
+            base.send(host, base.GM, 0x03, {"GID": game.game_id,
+                                            "GSTA": 131})
+        people = {x["name"]: (x["team"] > 0, x["where"])
+                  for x in self.state("box-2")["people"]}
+        self.assertEqual(people, {"Alice": (False, "box"),
+                                  "Bob": (True, "box-2")})
+        running = self.ask("/api/matches")[1]["running"]
+        self.assertEqual({x["server"]: x["players"][0]["name"]
+                          for x in running}, {"box": "Alice",
+                                              "box-2": "Bob"})
+        # a side for somebody who plays elsewhere waits for them
+        who = str(alice.state.blaze_id)
+        status, answer = self.ask("/api/team", {"id": who, "side": 2,
+                                                "server": "box-2"})
+        self.assertEqual((status, answer["moved"]), (200, False))
+        self.assertEqual(self.here.heard + self.there.heard, [])
+        self.assertEqual(self.two.picks.sides, {alice.state.blaze_id: 2})
 
 
 if __name__ == "__main__":

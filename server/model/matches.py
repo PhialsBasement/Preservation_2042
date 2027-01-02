@@ -80,7 +80,7 @@ class MatchLog:
 
     # ---- what happens in a match ----
 
-    def started(self, game, rules=None):
+    def started(self, game):
         """A round begins. One still open on that server is over."""
         if game.is_group:
             return
@@ -90,7 +90,7 @@ class MatchLog:
             self.live[game.game_id] = {
                 "id": self._free_id(now), "level": plain_level(game.level),
                 "mode": plain_mode(game.mode), "at": now, "end": 0,
-                "how": "", "won": 0, "rules": dict(rules or {}),
+                "how": "", "won": 0, "rules": dict(game.rules or {}),
                 "players": {}, "bots": [0, 0], "tickets": [], "course": []}
             self.seated(game)
 
@@ -130,7 +130,7 @@ class MatchLog:
                 return
             if (plain_level(game.level), plain_mode(game.mode)) != (
                     entry["level"], entry["mode"]):
-                self.started(game, entry["rules"])
+                self.started(game)
                 entry = self.live[game.game_id]
             self.seated(game)
             if bots:
@@ -381,9 +381,9 @@ def _played(entry: dict) -> bool:
         or entry["end"] - entry["at"] >= SHORTEST)
 
 
-def follow(log: MatchLog, game, state, rules=None):
+def follow(log: MatchLog, game, state):
     """A game's host moved it to a state."""
     if state == GameState.IN_GAME:
-        log.started(game, rules)
+        log.started(game)
     elif state == GameState.POST_GAME:
         log.over(game)

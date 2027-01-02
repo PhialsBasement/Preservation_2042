@@ -18,10 +18,25 @@
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/></symbol>
   <symbol id="i-rules" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/></symbol>
   <symbol id="i-console" viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 18h8"/></symbol>
 </svg>
 
 <a class="skip" href="#work">Skip to the controls</a>
+
+<div id="top">
+  <nav id="scopes" aria-label="What to change">
+    <button type="button" data-scope="server">This server</button>
+    <button type="button" data-scope="global">Global</button>
+  </nav>
+  <label id="pick-server" hidden><span>Server</span> <select id="server"></select></label>
+</div>
+
+<header id="global" hidden>
+  <h1>Global</h1>
+  <p>What is here goes for every server. The defaults count on each one that has no setting of its own, from its next match.</p>
+</header>
 
 <header id="match" aria-label="Current match">
   <div class="sky" id="sky"></div>
@@ -43,7 +58,6 @@
       <section class="side two" id="side-2"></section>
     </div>
     <div id="match-acts" class="row"></div>
-    <label id="pick-server" hidden><span>Server</span> <select id="server"></select></label>
   </div>
 </header>
 

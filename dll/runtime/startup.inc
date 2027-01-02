@@ -68,12 +68,16 @@ static int BackendAsk(const char *line, char *reply, int max) {
 }
 
 /* An Arena's bytes by name. 0 when the backend has none of that
-   name, -1 when it could not be asked */
-static int ArenaFetch(const char *name, uint8_t *out, uint32_t max) {
+   name, -1 when it could not be asked. The port tells it which server
+   asks, whose rules may differ from the next one's. A spare is for
+   the players alone, and goes without them */
+static int ArenaFetch(const char *name, int spare, uint8_t *out,
+                      uint32_t max) {
     static char reply[ARENA_MAX * 2 + 64];
-    char line[96];
+    char line[128];
     uint32_t n = 0;
-    snprintf(line, sizeof line, "arena %s\n", name);
+    snprintf(line, sizeof line, "arena %s port %d%s\n", name, g_dsGamePort,
+             spare ? " spare" : "");
     if (BackendAsk(line, reply, sizeof reply) < 0) return -1;
     if (!strcmp(reply, "none")) return 0;
     /* a backend from before this answers with its usage line */

@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from ..admin import commands, sides
 from ..admin.rcon import is_loopback
 from ..content import arena
+from ..model.picks import rules_for
 from . import rules
 from .profiles import MAX_BYTES, ProfileError, Profiles
 from .state import Watcher, game_folder, link_to, plain_mode
@@ -194,7 +195,12 @@ class PanelService:
         return self.profiles.numbers(_persona(ask))
 
     def get_matches(self, ask, peer):
-        return {"matches": self.world.matches.listed()}
+        """Every server's matches, the running ones apart."""
+        matches = self.world.matches
+        return {"matches": matches.listed(), "running": [
+            {**match, "server": commands.server_key(self.world, game)}
+            for game, _ in commands.servers(self.world)
+            if (match := matches.running(game.game_id)) is not None]}
 
     def get_match(self, ask, peer):
         found = self.world.matches.one(_persona(ask))
@@ -214,6 +220,52 @@ class PanelService:
 
     # ---- doing ----
 
+    def _picked(self, body):
+        """The match of the server that a page is about, or None for
+        one that is not signed in yet.
+
+        Nothing is done to another server than the one somebody is
+        looking at, so a name that is gone is refused.
+        """
+        name = str(body.get("server", ""))
+        listed = commands.servers(self.world)
+        for game, session in listed:
+            if session.state.persona.name == name:
+                return game
+        if name:
+            raise Refused(409, f"The server {name} has gone. Pick another "
+                          "one.")
+        if len(listed) > 1:
+            raise Refused(409, "There are several servers. Pick one.")
+        return listed[0][0] if listed else None
+
+    def _server(self, body, more: str = ""):
+        """The same for what needs one that is signed in."""
+        game = self._picked(body)
+        if game is None:
+            raise Refused(409, "No game server is connected. Start the "
+                          "game first." + more)
+        return game
+
+    def _scope(self, body) -> tuple:
+        """Whose setting it is: None for the default of every server,
+        else the match of one; and how a command says so."""
+        if body.get("global") is True:
+            return None, "global "
+        return self._server(body, " Or set it for all of them under "
+                            "Global."), ""
+
+    def _set(self, peer, body, command: str, words: str) -> str:
+        """One of the settings with a default, through its command."""
+        game, scope = self._scope(body)
+        if body.get("default") is True:
+            words = "default"
+        said = self.backend(peer, f"{command} {scope}{words}",
+                            commands.server_key(self.world, game))
+        if said.startswith("usage"):
+            raise Refused(400, said)
+        return said
+
     def backend(self, peer: str, line: str, server: str = "") -> str:
         """One of the backend's own commands."""
         said = commands.run(self.world, line, f"panel@{peer}",
@@ -226,7 +278,7 @@ class PanelService:
         link, match, _ = link_to(self.world, server)
         if line.lower().split() == ["bots", "fill"]:
             line = commands.full_bots(self.world, match, ["fill"],
-                                      self.watcher.now()["mode"])
+                                      self.watcher.now(server)["mode"])
         try:
             said = link.send(line).strip()
         except OSError as error:
@@ -239,8 +291,12 @@ class PanelService:
 
     def post_run(self, body, peer):
         line = _line(body.get("line"))
-        run = self.game if body.get("target") == "game" else self.backend
-        return {"said": run(peer, line, str(body.get("server", "")))}
+        on_game = body.get("target") == "game"
+        server = commands.server_key(
+            self.world, self._picked(body)) if on_game \
+            else str(body.get("server", ""))
+        return {"said": (self.game if on_game else self.backend)(
+            peer, line, server)}
 
     def post_level(self, body, peer):
         """Load a map, with its mode's rules read anew."""
@@ -248,37 +304,34 @@ class PanelService:
         if not (PLACE_NAME.match(str(level)) and
                 PLACE_NAME.match(str(mode))):
             raise Refused(400, "Pick a map and a mode.")
-        server = str(body.get("server", ""))
-        _, game, name = link_to(self.world, server)
+        game = self._picked(body)
+        name = commands.server_key(self.world, game)
         rules_file = self._rules_file(game, mode)
         tell = self.backend if game is not None else self.game
-        # the game server asks for the rules before it answers
-        self.world.next_level = level
-        try:
+        # one that is not signed in asks for its rules all the same
+        with self.world.lock, commands.loading(self.world, None, level):
             said = tell(peer, " ".join(filter(None, (
                 "level", level, mode, rules_file))), name)
-        finally:
-            self.world.next_level = ""
-        if rules_file and "nothing changed" in said:
-            # the server could not fetch the file; the map still can load
-            said += "\n" + tell(peer, f"level {level} {mode}", name)
+            if rules_file and "nothing changed" in said:
+                # it could not fetch the file; the map still can load
+                said += "\n" + tell(peer, f"level {level} {mode}", name)
         ok = "posted" in said or "loading" in said and "already" not in said
         return {"said": said, "ok": ok, "rules": rules_file}
 
     def post_next(self, body, peer):
-        """Pick the next match's map, before anybody is in it."""
-        from tools.selfhost import LEVEL_PATHS
+        """Pick the map of a server's next match, before anybody is
+        in it."""
         level, mode = str(body.get("level", "")), str(body.get("mode", ""))
-        if not level:
-            self.world.next_match = ()
-            self.note(peer, "next match", "from the game's menu")
-            return {"next": []}
-        if not PLACE_NAME.match(mode) or \
-                LEVEL_PATHS.get(level, "Mica/").startswith("Mica/"):
+        if level and not (PLACE_NAME.match(level) and
+                          PLACE_NAME.match(mode)):
+            raise Refused(400, "Pick a map and a mode.")
+        game = self._server(body)
+        said = self.backend(peer, f"nextmatch {level} {mode}" if level
+                            else "nextmatch off",
+                            commands.server_key(self.world, game))
+        if "next match:" not in said:
             raise Refused(400, "The server cannot load that map.")
-        self.world.next_match = (level, mode)
-        self.note(peer, "next match", f"{level} {mode}")
-        return {"next": [level, mode]}
+        return {"next": list(game.picks.next_match)}
 
     def _rules_file(self, game, mode: str) -> str:
         from ..blaze.gamemanager import own_arena_names
@@ -291,35 +344,33 @@ class PanelService:
                      and arena.find(name)), "")
 
     def post_versus(self, body, peer):
-        if not body.get("on"):
-            return {"said": self.backend(peer, "versus off")}
-        words = [str(_whole(body, "side", 1, 2)),
-                 str(_whole(body, "bots", 0, 64) or "full"),
-                 str(_whole(body, "players", 1, 64))]
-        if body.get("pve"):
-            words.append("pve")
-        return {"said": self.backend(peer, f"versus {' '.join(words)}")}
+        words = ["off"]
+        if body.get("on"):
+            words = [str(_whole(body, "side", 1, 2)),
+                     str(_whole(body, "bots", 0, 64) or "full"),
+                     str(_whole(body, "players", 1, 64))]
+            if body.get("pve"):
+                words.append("pve")
+        return {"said": self._set(peer, body, "versus", " ".join(words))}
 
     def post_presets(self, body, peer):
         try:
-            picked = rules.chosen([str(name) for name
-                                   in body.get("names", ())])
-            # a bad one should fail here, where somebody is looking
-            base = arena.named("rush")
-            if base:
-                arena.adjust(base, rules.settings(
-                    picked, self.watcher.now()["level"],
-                    self.world.versus) or {"XpCapValue": "10000"})
+            picked = list(rules.chosen([str(name) for name
+                                        in body.get("names", ())]))
         except (ValueError, TypeError) as error:
             raise Refused(400, str(error)) from None
-        self.world.presets = picked
-        self.note(peer, "rule sets", ", ".join(picked) or "off")
-        return {"presets": list(picked)}
+        said = self._set(peer, body, "presets", " ".join(picked) or "off")
+        found = rules_for(self.world, self._scope(body)[0])["presets"]
+        if found != picked and not body.get("default"):
+            raise Refused(400, said)
+        return {"presets": found}
 
     def post_team(self, body, peer):
         side = str(body.get("side", ""))
+        game = self._server(body)
         said = self.backend(
-            peer, f"team {_persona(body)} {side if side != '0' else 'auto'}")
+            peer, f"team {game.game_id} {_persona(body)} "
+                  f"{side if side != '0' else 'auto'}")
         self.watcher.stale()
         if said == sides.OLD_DLL:
             raise Refused(409, "The game folder has a bf2042_repl.dll from "

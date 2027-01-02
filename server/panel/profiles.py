@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..model.careers import from_dict, to_dict
 from ..model.matches import known
+from ..model.picks import forget_player
 from ..model.player import (STARTING_BALANCES, Career, License,
                             default_wallet)
 
@@ -108,7 +109,6 @@ class Profiles:
             "broken": broken,
             "rank": career.rank if career else 0,
             "items": len(career.owned_items) if career else 0,
-            "side": self.world.sides.get(persona_id, 0),
             "backups": self.backups(persona_id),
         }
 
@@ -296,7 +296,7 @@ class Profiles:
                         key: entry for key, entry in players.accounts.items()
                         if int(entry.get("persona_id") or 0) != persona_id}
                     players.save()
-            self.world.sides.pop(persona_id, None)
+            forget_player(self.world, persona_id)
             self.world.matches.forget(persona_id)
         return ("Profile deleted. A last copy is in the folder "
                    "deleted_profiles.")

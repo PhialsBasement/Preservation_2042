@@ -11,7 +11,7 @@ from pathlib import Path
 from ..admin import commands, host
 from ..blaze.gamemanager import full_team, game_folder, plain_mode
 from ..model.game import GameState
-from . import rules
+from ..model.picks import Picks, rules_for
 
 # how old a reading may be before the game is asked again
 FRESH_SECONDS = 1.5
@@ -21,6 +21,7 @@ SERVER_LOG = "bf2042_repl_server.log"
 LOG_TAIL = 256 * 1024
 # the server logs its speed every 30 seconds
 LOG_SILENT = 100
+NO_SPEED = {"now": None, "past": []}
 
 ROSTER_LINE = re.compile(r"^\s*(\d+) (.*?)\s+team (-?\d+) (bot|human)\s*$",
                          re.M)
@@ -58,7 +59,9 @@ def link_to(world, name: str = ""):
 
     A server Blaze knows is asked where it said it listens. With none,
     the usual port on this machine is tried, which answers while the
-    server copy is up and not signed in yet.
+    server copy is up and not signed in yet. One that has gone gives
+    way to the first there is, which is fine for looking, and the
+    name says so.
     """
     listed = commands.servers(world)
     picked = next((entry for entry in listed
@@ -114,9 +117,11 @@ class Watcher:
         bots = BOTS_LINE.search(said.get("bots", ""))
         score = self._score(said.get("score", "")) if running else None
         running_match = self._match(game, roster, score)
-        in_use = world.rules_in_use
-        asked = rules.asked_for(world)
+        in_use = game.rules if game else None
+        picks = game.picks if game else Picks()
+        asked = rules_for(world, game)
         folder = game_folder(world)
+        listed = commands.servers(world)
         seats = int(_first(SEATS_LINE, info, 0))
         return {
             "phase": self._phase(game, said, running),
@@ -124,12 +129,16 @@ class Watcher:
             "folder": folder is not None and folder.is_dir(),
             "trouble": trouble,
             "server": name,
-            "servers": [session.state.persona.name for _, session
-                        in commands.servers(world)],
+            "servers": [{"name": session.state.persona.name,
+                         "level": plain_level(other.level),
+                         "mode": plain_mode(other.mode),
+                         "phase": PHASES.get(other.state, "waiting"),
+                         "own": sorted(other.picks.rules)}
+                        for other, session in listed],
             "level": level, "mode": mode,
             "seats": seats,
             "roster": roster,
-            "people": self._people(roster),
+            "people": self._people(game, picks, roster),
             "bots": {"team1": int(bots[1]), "team2": int(bots[2]),
                      "held": int(bots[3]),
                      "fill": self._fill(game, mode, seats) or int(bots[4])}
@@ -141,9 +150,15 @@ class Watcher:
             # know the command says something else
             "scoreless": bool(running and not score and
                               "no score yet" in said.get("score", "")),
-            "speed": self._speed(),
+            # the log has no name on it, so with several nobody knows
+            # whose speed that is
+            "speed": self._speed() if len(listed) < 2 else NO_SPEED,
+            # what the next match here starts with, which of it is this
+            # server's own, and what the others follow
             "versus": asked["versus"], "presets": asked["presets"],
-            "next": list(world.next_match),
+            "own": {name: name in picks.rules for name in asked},
+            "defaults": rules_for(world),
+            "next": list(picks.next_match),
             "match": running_match, "clock": time.time(),
             "inUse": in_use,
             "pending": bool(running and in_use is not None
@@ -200,11 +215,12 @@ class Watcher:
             found.append(entry)
         return found
 
-    def _people(self, roster: list) -> list:
+    def _people(self, here, picks, roster: list) -> list:
         """Everybody signed in, whether or not they are in a match.
 
-        The game server's word on a player's team goes before Blaze's,
-        which only knows the side it asked for.
+        `team` is for this server's match alone, and `where` names the
+        server they play on. The game server's word on a player's team
+        goes before Blaze's, which only knows the side it asked for.
         """
         playing = {entry["id"]: entry["team"] for entry in roster
                    if entry.get("id") and entry["team"] in (1, 2)}
@@ -214,31 +230,32 @@ class Watcher:
             game = commands.game_of(self.world, persona.persona_id)
             seat = next((player for player in game.players
                          if player.blaze_id == persona.persona_id),
-                        None) if game else None
+                        None) if game is not None and game is here \
+                else None
             found.append({
                 "id": str(persona.persona_id), "name": persona.name,
                 "team": playing.get(str(persona.persona_id),
                                     seat.team + 1) if seat else 0,
-                "side": self.world.sides.get(persona.persona_id, 0)})
+                "where": commands.server_key(self.world, game),
+                "side": picks.sides.get(persona.persona_id, 0)})
         return found
 
     def _speed(self) -> dict:
         """Ticks a second, as the server copy's log has them."""
         from ..blaze.gamemanager import game_folder
         folder = game_folder(self.world)
-        empty = {"now": None, "past": []}
         if folder is None:
-            return empty
+            return NO_SPEED
         path = Path(folder) / SERVER_LOG
         try:
             if time.time() - path.stat().st_mtime > LOG_SILENT:
-                return empty
+                return NO_SPEED
             with open(path, "rb") as log:
                 log.seek(0, 2)
                 log.seek(max(0, log.tell() - LOG_TAIL))
                 text = log.read().decode("utf-8", "replace")
         except OSError:
-            return empty
+            return NO_SPEED
         past = [round(int(frames) * 1000 / int(took), 1)
                 for frames, took in SPEED_LINE.findall(text) if int(took)]
         return {"now": past[-1] if past else None, "past": past[-40:]}

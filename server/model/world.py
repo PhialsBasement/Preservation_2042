@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 from ..paths import default_game_dir
 from .matches import MatchLog
+from .picks import NO_RULES
 
 DEFAULT_PROBE_PORT = 4001
 DEFAULT_PACKET_SIZE = 512
@@ -142,19 +143,13 @@ class World:
     # Arena hex every reset writes, whatever the mode. with
     # none, the mode's own file in data/arena is used
     pinned_arena: str = ""
-    # players on one team against bots, as the versus command set it
-    versus: object = None
-    # the team an admin picked for a player, 1 or 2, by blaze id
-    sides: dict = field(default_factory=dict)
-    # presets switched on in the panel, by name
-    presets: tuple = ()
-    # what of those two the running match was started with
-    rules_in_use: object = None
-    # the map and mode an admin picked for the next match, whatever
-    # playlist somebody queues for. used once
-    next_match: tuple = ()
-    # the map an admin is about to load, for rules that go by map
-    next_level: str = ""
+    # the rules of every server without its own, see model/picks.py
+    defaults: dict = field(default_factory=lambda: dict(NO_RULES))
+    # the picks of servers that are away, by where they listen
+    picks_left: dict = field(default_factory=dict)
+    # the match that an admin is loading a map in, and that map. the
+    # game server asks for the rules while it is being told
+    loading: tuple = (None, "")
     # dedicated server games by id, each with the session hosting it
     dedicated_servers: dict = field(default_factory=dict)
     next_server_index: int = 0

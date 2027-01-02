@@ -352,7 +352,8 @@ static void ArenaInstallSender(void) {
 static int g_arenaChosen;
 
 /* asks the backend, which keeps the Arenas */
-static int ArenaFetch(const char *name, uint8_t *out, uint32_t max);
+static int ArenaFetch(const char *name, int spare, uint8_t *out,
+                      uint32_t max);
 
 /* For a level change with no match behind it. The same mode keeps
    its Arena, a new one gets its own: the PvEvP one, then the plain
@@ -364,7 +365,7 @@ static int ArenaChoose(const char *mode, int same, const char *asked,
     int n = 0, spare = 0;
     if (asked[0]) {
         lstrcpynA(name, asked, sizeof name);
-        n = ArenaFetch(name, found, sizeof found);
+        n = ArenaFetch(name, 0, found, sizeof found);
         if (!n) {
             snprintf(used, max, "the backend has no Arena named %s", name);
             return 0;
@@ -381,13 +382,13 @@ static int ArenaChoose(const char *mode, int same, const char *asked,
         while (len && isdigit((unsigned char)plain[len - 1])) plain[--len] = 0;
         CharLowerA(plain);
         snprintf(name, sizeof name, "%spvevp", plain);
-        n = ArenaFetch(name, found, sizeof found);
+        n = ArenaFetch(name, 0, found, sizeof found);
         if (!n) {
             lstrcpynA(name, plain, sizeof name);
-            n = ArenaFetch(name, found, sizeof found);
+            n = ArenaFetch(name, 0, found, sizeof found);
         }
         /* a joining player waits for one, whatever the server uses */
-        if (!n) spare = ArenaFetch("breakthrough", fallback,
+        if (!n) spare = ArenaFetch("breakthrough", 1, fallback,
                                    sizeof fallback);
     }
     if (n < 0 || spare < 0) {

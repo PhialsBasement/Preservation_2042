@@ -45,6 +45,7 @@ from .gamebrowser import browser_player
 from ..model.game import (Game, GameHost, GameState, GameType,
                           NetworkTopology, PlayerState)
 from ..model.matches import follow
+from ..model.picks import take_back
 
 GM = "Blaze::GameManager::"
 
@@ -285,6 +286,7 @@ def create_game(session, request):
         game.topology = NetworkTopology.CLIENT_SERVER_DEDICATED
         if not game.host.external_ip:
             game.host = session.host_address()
+        take_back(session.world, game)
         session.world.dedicated_servers[game.game_id] = session
         print(f"  createGame by dedicated server {session.state.persona.name!r}"
               f" id={game.game_id} addr={game.host.external_ip}:"
@@ -327,7 +329,7 @@ def advance_game_state(session, request):
         return None
     print(f"  advanceGameState {game.game_id} -> {state.name}")
     _set_state(session, game, state)
-    follow(session.world.matches, game, state, session.world.rules_in_use)
+    follow(session.world.matches, game, state)
     if state == GameState.PRE_GAME and game.dedicated:
         seat_pending(session, game)
     return None

@@ -195,7 +195,8 @@ and finds nowhere to deploy. A build with other code there refuses the command.
 `level <map> [mode] [arena]` on the admin port asks the backend for the new
 mode's Arena, applies it before the load, guards it during the load, and
 reports the load done once the new level is up. With the backend away, a new
-mode is refused and the match is left as it is.
+mode is refused and the match is left as it is. The question carries the game
+port, since servers on one machine can have different rules.
 
 `score` on the admin port says how many tickets each team has left of what it
 began with, and the seconds left in the round. A mode keeps its numbers in

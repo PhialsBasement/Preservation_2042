@@ -8,6 +8,8 @@ log, so it can be changed without touching the codec.
 from dataclasses import dataclass, field
 from enum import IntEnum
 
+from .picks import Picks
+
 
 class GameState(IntEnum):
     """Blaze::GameManager::GameState, from the type registry."""
@@ -205,6 +207,11 @@ class Game:
     external_expires_ms: int = 0
     # when the round started, in microseconds; 0 until it has
     started_at: int = 0
+    # what an admin picked for the next match on this server
+    picks: Picks = field(default_factory=Picks)
+    # the rules this match was started with, or None when its mode has
+    # no Arena to put them in. a later pick never changes them
+    rules: object = None
 
     @property
     def is_group(self) -> bool:

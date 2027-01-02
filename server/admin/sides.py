@@ -26,15 +26,14 @@ OLD_DLL = ("this game server's DLL has no team command, so nobody was "
            "and restart the game")
 
 
-def wanted(world, blaze_id: int) -> int:
-    """The side a player belongs on right now, or 0 for any."""
-    picked = getattr(world, "sides", {}).get(blaze_id, 0)
+def wanted(game, blaze_id: int) -> int:
+    """The side a player belongs on in this match, or 0 for any."""
+    picked = game.picks.sides.get(blaze_id, 0)
     if picked:
         return picked
     # players against bots is a rule of the match, so it counts as
-    # the running match was started and not as it is set by now
-    rules = getattr(world, "rules_in_use", None) or {}
-    return (rules.get("versus") or {}).get("side", 0)
+    # this one was started and not as it is set by now
+    return ((game.rules or {}).get("versus") or {}).get("side", 0)
 
 
 def move(world, game, session, side: int) -> tuple:
@@ -91,7 +90,7 @@ class SideKeeper:
             sides = {}
             for session in commands.player_sessions(world):
                 who = session.state.blaze_id
-                side = wanted(world, who)
+                side = wanted(game, who)
                 if side and any(seat.blaze_id == who
                                 for seat in list(game.players)):
                     sides[session.state.persona.name] = session, side

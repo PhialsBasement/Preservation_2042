@@ -38,6 +38,7 @@ from .http2 import Http2Connection, PREFACE
 from .model import (Account, CareerStore, Persona, PlayerDirectory,
                     Session, World)
 from .model.matches import MatchLog
+from .model.picks import rules_for
 from .tdf import Schema
 
 HTTPS_PORT = 443
@@ -1028,7 +1029,12 @@ class GameServices:
         word = parts[0].lower() if parts else ""
         name = parts[1] if len(parts) > 1 else ""
         if word == "arena":
-            conn.sendall(self._arena_reply(name, address[0]))
+            # arena <name> [port <n> [spare]]
+            port = parts[3] if parts[2:3] == ["port"] and \
+                len(parts) > 3 else ""
+            conn.sendall(self._arena_reply(
+                name, address[0], int(port) if port.isdecimal() else 0,
+                parts[4:] == ["spare"]))
             return
         if word != "identity" or name == "":
             conn.sendall(b"usage: identity <name> [port <n>]\n")
@@ -1048,34 +1054,64 @@ class GameServices:
               f"{f' role {role}' if role else ''}", flush=True)
         conn.sendall(f"claimed {name}\n".encode("utf-8"))
 
-    def _arena_reply(self, name: str, host: str) -> bytes:
+    def _asking(self, host: str, port: int):
+        """The match of the game server that asks for an Arena, or None.
+
+        It says which game port it has, as several can run on one
+        machine. A DLL from before that does not, and then it is the
+        one being told to load a map, or the only one there.
+        """
+        from .admin.commands import servers
+        from .admin.host import nearest
+        here = nearest(host)
+        found = [(game, session.host_address().external_port)
+                 for game, session in servers(self.world)
+                 if nearest(session.peer[0]) == here]
+        games = [game for game, its in found if port and its == port] or \
+            [game for game, _ in found]
+        told = self.world.loading[0]
+        if told is not None and (told in games or not games):
+            return told
+        return games[0] if len(games) == 1 else None
+
+    def _arena_reply(self, name: str, host: str, port: int = 0,
+                     spare: bool = False) -> bytes:
         """One Arena for a server whose admin changed the mode.
 
         No match stands behind such a change, so the server asks for
         the new mode's Arena by name. The name is a plain word: it
         arrives over the network and ends up in a file name. A file
         with a mistake in it gets an answer the server refuses, so
-        the running match is left as it is.
+        the running match is left as it is. What an admin picked for
+        that server goes on top, and is what its match is started with.
+        A spare is for the players only, in a mode that has no Arena,
+        so nobody's picks are in it.
         """
+        from .admin.commands import server_key
         from .blaze.gamemanager import changed_arena, game_folder
         from .content import arena
         from .content.maps import team_settings
         plain = name.isascii() and name.replace("_", "").isalnum()
+        game = self._asking(host, port)
         # the map an admin is about to load keeps its own factions
-        level = getattr(self.world, "next_level", "")
+        level = self.world.loading[1]
         try:
             found = arena.named(name.lower(), team_settings(
                 game_folder(self.world), level)) if plain else b""
-            if found:
-                changed, _ = changed_arena(self.world, found.hex(), name,
-                                           level)
+            started = None
+            if found and not spare:
+                changed, _, started = changed_arena(
+                    found.hex(), name, level, rules_for(self.world, game))
                 found = bytes.fromhex(changed)
-            else:
-                self.world.rules_in_use = None
+            # with nothing to send the running match may well go on
+            if found and game is not None:
+                game.rules = started
         except arena.ArenaError as error:
             print(f"  ARENA NOT USED: {error}", flush=True)
             return b"broken\n"
-        print(f"  arena {name!r} asked for by {host}: "
+        who = server_key(self.world, game) or \
+            f"{host}, which has no match here"
+        print(f"  arena {name!r} asked for by {who}: "
               f"{'sent' if found else 'none'}", flush=True)
         return f"arena {found.hex()}\n".encode() if found else b"none\n"
 

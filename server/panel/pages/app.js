@@ -70,8 +70,13 @@ const COMMANDS = {
     ["unban Nick", "lifts a ban"],
     ["banlist", "lists the bans"],
     ["team Nick 1", "move a player to a team, now and in later matches"],
-    ["versus 1", "players against a full team of bots"],
-    ["versus off", "normal matches"],
+    ["versus 1", "this server: players against a full team of bots"],
+    ["versus off", "this server: normal matches"],
+    ["versus default", "this server: back to the global default"],
+    ["versus global 1", "the default of every server"],
+    ["presets hardcore storm", "this server: ready made rules, or off, or default"],
+    ["presets global hardcore", "the default of every server"],
+    ["nextmatch MP_Orbital Rush", "this server's next map, or off"],
     ["help", "lists the backend's commands"],
   ],
 };
@@ -227,7 +232,17 @@ async function act(button, work) {
     refresh();
   }
 }
-const server = () => $("server").value || "";
+/** The server this page is about. Everything that is done names it, so
+    nothing lands on another one. */
+let chosen = keep.get("panel-server");
+const server = () => now ? now.server : chosen;
+$("server").onchange = e => {
+  chosen = e.target.value;
+  keep.set("panel-server", chosen);
+  // no button works until the page is about that one
+  $("match").inert = $("work").inert = true;
+  refresh();
+};
 const run = (target, line) => call("run", { target, line, server: server() }).then(found => found.said);
 
 /* ---------- the match at the top ---------- */
@@ -327,7 +342,7 @@ function match() {
   if (!active || !map) $("sky").removeAttribute("style");
   document.title = active ? `${map?.name || now.level}, ${players(now.roster.filter(x => !x.bot).length)}` : "BF2042 server panel";
 
-  const shape = JSON.stringify([now.phase, now.roster.map(x => [x.name, x.team, x.bot, earned(x.id)]), now.mode, now.settings, now.servers, now.score?.teams]);
+  const shape = JSON.stringify([now.phase, now.roster.map(x => [x.name, x.team, x.bot, earned(x.id)]), now.level, now.mode, now.settings, now.server, now.servers, now.score?.teams]);
   $("front").hidden = !active || !now.roster.length;
   if (shape !== drawn) {
     drawn = shape;
@@ -335,15 +350,16 @@ function match() {
     const button = (label, work, cls) => h("button", { type: "button", class: cls, onclick: e => work(e.currentTarget) }, label);
     $("match-acts").replaceChildren(...active ? [
       button("Next map", nextMap), button("Restart map", again), button("Shut down", shut, "bad")] : []);
-    $("pick-server").hidden = now.servers.length < 2;
-    const was = server();
-    $("server").replaceChildren(...now.servers.map(name => h("option", {}, name)));
-    if (now.servers.includes(was)) $("server").value = was;
+    $("server").replaceChildren(...now.servers.map(x => {
+      // the one that is shown says itself what it plays
+      const { level, mode } = x.name === now.server ? now : x;
+      return h("option", { value: x.name }, DOING[x.phase] && level ? `${x.name}: ${title(level, mode)}` : x.name);
+    }));
+    $("server").value = now.server;
   }
   facts();
   $("scoreless").hidden = !now.scoreless || now.phase !== "playing";
   $("nofolder").hidden = now.folder;
-  $("pending").hidden = !now.pending;
   speed();
 }
 const nextMap = b => act(b, async () => plain(await run("backend", "nextlevel"), "Loading the next map."));
@@ -386,7 +402,7 @@ async function move(id) {
   if (picked) await put(who, picked);
 }
 const put = (who, n) => act(null, async () => {
-  const { said, moved } = await call("team", { id: who.id, side: n });
+  const { said, moved } = await call("team", { id: who.id, side: n, server: server() });
   if (/^(usage|no player)/.test(said)) throw new Error(said);
   if (n === "0") return `${who.name} goes wherever there is room.`;
   const played = `${who.name} plays on ${teamMid(+n)}`;
@@ -405,31 +421,78 @@ const picked = (root, name) => root.querySelector(`input[name="${name}"]:checked
 const block = (title, ...inside) => h("section", { class: "block" }, h("h2", {}, title), ...inside);
 
 const PARTS = {
-  maps: { title: "Map", icon: "i-map", make: partMaps },
-  bots: { title: "Bots", icon: "i-bots", make: partBots },
-  people: { title: "Players", icon: "i-people", make: partPeople },
-  history: { title: "Matches", icon: "i-history", make: partHistory },
-  rules: { title: "Rules", icon: "i-rules", make: partRules },
-  console: { title: "Console", icon: "i-console", make: partConsole },
+  maps: { scope: "server", title: "Map", icon: "i-map", make: partMaps },
+  bots: { scope: "server", title: "Bots", icon: "i-bots", make: partBots },
+  people: { scope: "server", title: "Players", icon: "i-people", make: partPeople },
+  rules: { scope: "server", title: "Rules", icon: "i-rules", make: partRules },
+  console: { scope: "server", title: "Console", icon: "i-console", make: partConsole },
+  defaults: { scope: "global", title: "Defaults", icon: "i-rules", make: partDefaults },
+  files: { scope: "global", title: "Rules files", icon: "i-file", make: partFiles },
+  profiles: { scope: "global", title: "Profiles", icon: "i-people", make: partProfiles },
+  bans: { scope: "global", title: "Bans", icon: "i-ban", make: partBans },
+  history: { scope: "global", title: "Matches", icon: "i-history", make: partHistory },
 };
-let part = "", live = null;
+const scopeOf = name => PARTS[name].scope;
+let part = "", live = null, madeFor = "";
+/** What a page was made for. A page about one server is made anew when
+    another one is picked, or this one comes up or goes away. */
+const about = () => scopeOf(part) === "global" ? "global" : JSON.stringify([now.server, absent()]);
+/** No server to pick a map or a side on. One that runs without the
+    backend can still be told things. */
+const absent = () => !now.server && !DOING[now.phase];
+function make() {
+  madeFor = about();
+  live = null;
+  const made = PARTS[part].make();
+  live = made.live;
+  $("work").replaceChildren(made.root);
+  live?.();
+}
 function open(name) {
   if (!PARTS[name]) name = "maps";
   if (name !== part) {
+    if (!part || scopeOf(name) !== scopeOf(part)) enter(scopeOf(name));
     part = name;
     keep.set("panel-part", name);
-    live = null;
+    keep.set("panel-part-" + scopeOf(name), name);
     for (const button of $("nav").children) button.setAttribute("aria-current", button.dataset.part === name);
-    const made = PARTS[name].make();
-    live = made.live;
-    $("work").replaceChildren(made.root);
-    live?.();
+    make();
   }
   if (matchMedia("(max-width: 61.99rem)").matches && $("work").getBoundingClientRect().top > innerHeight * .55)
     $("work").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
+/** One of the two sections, with its own pages. */
+function enter(scope) {
+  for (const button of $("scopes").children) button.setAttribute("aria-current", button.dataset.scope === scope);
+  document.body.classList.toggle("global", scope === "global");
+  $("global").hidden = scope !== "global";
+  $("match").hidden = scope === "global";
+  $("nav").replaceChildren(...Object.entries(PARTS).filter(([, x]) => x.scope === scope).map(([name, { title, icon: mark }]) => {
+    const button = h("button", { type: "button", onclick: () => open(name) }, icon(mark), h("span", {}, title));
+    button.dataset.part = name;
+    return button;
+  }));
+  notices();
+}
+/** What is only about the one server stays out of the way under Global. */
+function notices() {
+  const one = !document.body.classList.contains("global");
+  $("pick-server").hidden = !one || now.servers.length < 2;
+  $("pending").hidden = !one || !now.pending;
+}
+for (const button of $("scopes").children) button.onclick = () => {
+  const scope = button.dataset.scope;
+  if (now && scope !== scopeOf(part)) { open(keep.get("panel-part-" + scope) || (scope === "global" ? "defaults" : "maps")); scrollTo(0, 0); }
+};
+/** In place of a page that needs a server, while there is none. */
+const nobodyHome = name => ({ root: h("div", { class: "part" }, block(name,
+  h("p", {}, "No game server is connected. It starts together with the game, unless you run it on its own."),
+  h("p", { class: "soft" }, "What every server starts with can be set now."),
+  h("div", { class: "row" }, h("button", { type: "button", class: "go", onclick: () => open("defaults") }, "Open the defaults")))) });
+
 function partMaps() {
+  if (absent()) return nobodyHome("Change map");
   let mode = modeOf(now.mode) ? now.mode : "Breakthrough", level = "";
   const grid = h("div", { class: "maps", role: "radiogroup", ariaLabel: "Map" }), what = h("p", { class: "soft" });
   const go = h("button", { type: "button", class: "go", onclick: async e => {
@@ -439,12 +502,12 @@ function partMaps() {
   } });
   const later = h("button", { type: "button", onclick: async e => {
     if (await act(e.currentTarget, async () => {
-      await call("next", { level, mode });
+      await call("next", { level, mode, server: server() });
       return `Next match: ${title(level, mode)}. Now search for a match in the game's menu, best in the same mode.`;
     })) { level = ""; draw(); }
   } });
   const queued = h("p"), cancel = h("button", { type: "button", onclick: e => act(e.currentTarget, async () => {
-    await call("next", {});
+    await call("next", { server: server() });
     return "The game's menu picks the next map again.";
   }) }, "Undo");
   const next = h("div", { class: "row note" }, queued, cancel);
@@ -495,6 +558,7 @@ function dial(label, { min, max, step = 1, value, show = v => v }) {
 }
 
 function partBots() {
+  const against = now.server ? versusBlock(false) : null;
   // what is forced, or what is there, and a full team until there are any
   const full = () => now.bots?.fill || (/^(breakthrough|conquest)$/i.test(now.mode) ? 62 : 30);
   const held = () => now.bots?.held >= 0 ? now.bots.held : Math.max(...[1, 2].map(n => now.roster.filter(x => x.bot && x.team === n).length)) || full();
@@ -512,44 +576,130 @@ function partBots() {
     return tell(line, `Set: ${bots(count.value)} on each team.`);
   }
 
-  const v = now.versus || { side: now.settings.attack || 1, bots: 0, humans: 2, fixed: false };
-  // the far end stands for a full team, whatever the next match's mode has
-  const against = n => n ? bots(n) : "a full team of bots", chosen = () => enemy.value === 64 ? 0 : enemy.value;
-  const sideBox = h("div"), enemy = dial("Bots on the other side", { min: 1, max: 64, value: v.bots || 64, show: n => n === 64 ? "full team" : n });
-  const people = h("input", { type: "number", min: 1, max: 64, value: v.humans, inputMode: "numeric" });
-  const pve = h("input", { type: "checkbox", checked: v.fixed });
-  const state = h("p"), stop = button("Turn off", async () => { await call("versus", { on: false }); return "The next match will be a normal one."; });
-  const names = () => [1, 2].map(n => [n, teamText(n, "Breakthrough")]);
-  let drawnNames = "";
   const root = h("div", { class: "part two-up" },
-    block("Players against bots",
-      h("p", { class: "soft" }, "All players go on one side and the bots on the other. Counts from the next match."), state, sideBox, enemy.root,
-      h("label", { class: "row" }, "Most players allowed", people),
-      h("label", { class: "preset" }, pve, h("b", {}, "Portal bots"), h("span", {}, "Turn on if the usual bots do not join, or end up on your side.")),
-      h("div", { class: "row" }, button("Play against bots", async () => {
-        const n = +picked(root, "vside");
-        const { said } = await call("versus", { on: true, side: n, bots: chosen(), players: people.value, pve: pve.checked });
-        if (said.startsWith("usage")) throw new Error("Check the numbers: 1 to 64.");
-        return `From the next match you are ${teamMid(n, "Breakthrough")}, against ${against(chosen())}.`;
-      }, "go"), stop)),
     block("This match", note, count.root,
       h("div", { class: "row" }, button("Set bots", setBots, "go"),
         button("Full teams", () => { count.done(); return tell("bots fill", "Bots now fill both teams."); }),
         button("Stop forcing", () => { count.done(); return tell("bots off", "The match rules decide the number of bots again."); })),
       tickets.root, h("div", { class: "row" }, button("Set tickets", () => { const v = tickets.value; tickets.done(); return tell(`tickets ${v}`, `Tickets: ${times(v)}.`); })),
-      time.root, h("div", { class: "row" }, button("Set time", () => { const v = time.value; time.done(); return tell(`roundtime ${v}`, `Round time: ${v}%.`); }))));
+      time.root, h("div", { class: "row" }, button("Set time", () => { const v = time.value; time.done(); return tell(`roundtime ${v}`, `Round time: ${v}%.`); }))),
+    against?.root);
   return { root, live() {
+    against?.live();
     if (now.bots) { count.follow(held()); tickets.follow(now.tickets || 1); time.follow(now.roundtime || 100); }
     note.textContent = now.bots ? `A full team here is ${now.bots.fill} bots, the other seats are for players.` + (now.bots.held >= 0 ? ` Forced right now: ${now.bots.held}.` : " Nothing is forced right now.") : "These settings work while a map is loaded.";
-    const on = now.versus;
+  } };
+}
+
+/* rules with a default, and a server's own in its place */
+
+const presetNames = names => names.map(name => catalog.presets.find(x => x.name === name)?.title || name).join(", ");
+/** Where a setting comes from, with the way back to the default. What
+    is shown is what the next match on this server starts with. */
+function origin(name) {
+  const text = h("p"), back = h("button", { type: "button", onclick: e => act(e.currentTarget, async () => {
+    await call(name, { default: true, server: server() });
+    return "This server follows the global default again.";
+  }) }, "Use the global default");
+  const root = h("div", { class: "origin row" }, text, back);
+  return { root, live() {
+    const own = now.own[name];
+    text.textContent = own ? "This server has its own setting." : "This server follows the global default.";
+    root.classList.toggle("own", own);
+    back.hidden = !own;
+  } };
+}
+/** The servers a default does not count on. */
+function exceptions(name) {
+  const text = h("p", { class: "soft" });
+  return { root: text, live() {
+    const own = now.servers.filter(x => x.own.includes(name)).map(x => x.name);
+    text.hidden = !own.length;
+    text.textContent = `Not on ${own.join(", ")}, with a setting of ${own.length > 1 ? "their" : "its"} own.`;
+  } };
+}
+const scoped = all => all ? { global: true } : { server: server() };
+
+/** Players against bots: for one server, or as the default of all. */
+function versusBlock(all) {
+  const set = () => all ? now.defaults.versus : now.versus;
+  const v = set() || { side: now.settings.attack || 1, bots: 0, humans: 2, fixed: false };
+  const button = (label, work, cls) => h("button", { type: "button", class: cls, onclick: e => act(e.currentTarget, work) }, label);
+  // the far end stands for a full team, whatever the next match's mode has
+  const against = n => n ? bots(n) : "a full team of bots", chosen = () => enemy.value === 64 ? 0 : enemy.value;
+  const sideBox = h("div"), enemy = dial("Bots on the other side", { min: 1, max: 64, value: v.bots || 64, show: n => n === 64 ? "full team" : n });
+  const people = h("input", { type: "number", min: 1, max: 64, value: v.humans, inputMode: "numeric" });
+  const pve = h("input", { type: "checkbox", checked: v.fixed });
+  const state = h("p"), from = all ? exceptions("versus") : origin("versus");
+  const stop = button("Turn off", async () => { await call("versus", { on: false, ...scoped(all) }); return all ? "Off by default, from the next match." : "The next match here will be a normal one."; });
+  const names = () => [1, 2].map(n => [n, teamText(n, "Breakthrough")]);
+  let drawnNames = "";
+  const root = block("Players against bots",
+    h("p", { class: "soft" }, "All players go on one side and the bots on the other. Counts from the next match."), from.root, state, sideBox, enemy.root,
+    h("label", { class: "row" }, "Most players allowed", people),
+    h("label", { class: "preset" }, pve, h("b", {}, "Portal bots"), h("span", {}, "Turn on if the usual bots do not join, or end up on your side.")),
+    h("div", { class: "row" }, button(all ? "Play against bots by default" : "Play against bots here", async () => {
+      const n = +picked(root, `vside-${all}`);
+      await call("versus", { on: true, side: n, bots: chosen(), players: people.value, pve: pve.checked, ...scoped(all) });
+      return `From the next match ${all ? "players" : "you"} are ${teamMid(n, "Breakthrough")}, against ${against(chosen())}.`;
+    }, "go"), stop));
+  return { root, live() {
+    const on = set(), fresh = JSON.stringify(names());
+    from.live();
     state.textContent = on ? `On: up to ${players(on.humans)} (${teamMid(on.side, "Breakthrough")}) against ${against(on.bots)}.` : "Off right now.";
     stop.hidden = !on;
-    const fresh = JSON.stringify(names());
     if (fresh !== drawnNames) {
       drawnNames = fresh;
-      sideBox.replaceChildren(pick("vside", "Your side", names(), picked(root, "vside") || v.side));
+      sideBox.replaceChildren(pick(`vside-${all}`, "Players' side", names(), picked(root, `vside-${all}`) || v.side));
     }
   } };
+}
+
+/** The ready made rules: for one server, or as the default of all. */
+function presetBlock(all) {
+  const grid = h("div", { class: "presets" }), from = all ? exceptions("presets") : origin("presets"), running = h("p", { class: "soft" });
+  const set = () => (all ? now.defaults : now).presets, versus = () => (all ? now.defaults : now).versus;
+  let shape = "";
+  const toggle = (name, on) => {
+    const preset = catalog.presets.find(x => x.name === name);
+    const names = set().filter(x => x !== name && !(on && preset.group && catalog.presets.find(y => y.name === x)?.group === preset.group));
+    if (on) names.push(name);
+    (all ? now.defaults : now).presets = names;
+    draw();
+    act(null, async () => { await call("presets", { names, ...scoped(all) }); return on ? `${preset.title}: on.` : `${preset.title}: off.`; });
+  };
+  function draw() {
+    grid.replaceChildren(...catalog.presets.map(x => {
+      const missing = x.needs === "versus" && !versus();
+      return h("label", { class: "preset" }, h("input", { type: "checkbox", checked: set().includes(x.name), onchange: e => toggle(x.name, e.target.checked) }),
+        h("b", {}, x.title), h("span", {}, missing && set().includes(x.name) ? "Does nothing until you turn on players against bots." : x.what));
+    }));
+  }
+  return { root: block("Rule sets", h("p", { class: "soft" }, "They count from the next match, until the backend restarts. Not every rule has to work in every mode."), from.root, running, grid),
+    live() {
+      from.live();
+      const was = now.inUse;
+      running.hidden = all || !was || !DOING[now.phase];
+      if (was) running.textContent = `The match that is on started with: ${[was.versus && "players against bots", presetNames(was.presets)].filter(Boolean).join(", ") || "no rule sets"}.`;
+      const fresh = JSON.stringify([set(), versus()]);
+      if (fresh !== shape) { shape = fresh; draw(); }
+    } };
+}
+
+function partRules() {
+  if (!now.server) return nobodyHome("Rule sets");
+  const presets = presetBlock(false);
+  return { root: h("div", { class: "part" }, presets.root), live: presets.live };
+}
+
+function partDefaults() {
+  const presets = presetBlock(true), against = versusBlock(true);
+  const choose = (key, title) => pick("set-" + key, title, [[0, "Not sure"], [1, "Team 1"], [2, "Team 2"]], now.settings[key],
+    value => act(null, async () => { await call("settings", { [key]: value }); return "Saved."; }));
+  return { root: h("div", { class: "part" }, presets.root, h("div", { class: "part two-up" }, against.root,
+    block("Which team is which", h("p", { class: "soft" }, "Check once in a match and set it here. From then on the panel says “Attack” and “Defence”, or “USA” and “Russia”, instead of numbers."),
+      choose("attack", "In Breakthrough and Rush, attacking"), choose("us", "In Conquest, the USA is")))),
+    live() { presets.live(); against.live(); } };
 }
 
 /* people */
@@ -625,8 +775,35 @@ function copyName(name) {
 }
 const rankName = n => n > 99 ? `S${String(n - 99).padStart(3, "0")}` : String(n);
 
+/** Who is on this server, and who could come to it. */
 function partPeople() {
-  const list = h("div", { class: "block" }), bansBox = h("div", { class: "block" });
+  if (!now.server) return nobodyHome("Players");
+  const list = h("div", { class: "block" });
+  const button = (label, work, cls) => h("button", { type: "button", class: cls, onclick: e => work(e.currentTarget) }, label);
+  let shape = "";
+  const one = who => h("div", { class: who.team ? "person on" : "person" }, h("div", { class: "seat" },
+    h("div", {}, h("h3", {}, who.name), h("p", { class: "soft" }, [who.team ? `playing, ${teamMid(who.team)}` : "in the game's menu",
+      who.side ? `always goes to ${teamMid(who.side)}` : ""].filter(Boolean).join(", "))),
+    h("div", { class: "row" }, button(who.team ? "Change side" : "Pick a side", () => move(who.id), "go"),
+      who.team > 0 && button("Kick from match", async b => { if (await ask(`Kick ${who.name}?`, "They can come straight back.", [["yes", "Kick", "go"]])) act(b, async () => { await run("backend", `kick ${who.id}`); return `${who.name} was kicked from the match.`; }); }),
+      who.team > 0 && button("Ban from this server", async b => {
+        if (await ask(`Ban ${who.name} from this server?`, "You can lift the ban under Global, in Bans.", [["yes", "Ban", "bad"]]))
+          act(b, async () => { const said = await run("backend", `ban ${who.id}`); if (!said.startsWith("banned")) throw new Error(said); return `${who.name} is banned from this server.`; });
+      }, "bad"))));
+  return { root: h("div", { class: "part" }, list), live() {
+    const fresh = JSON.stringify([now.people, now.settings, now.mode]);
+    if (fresh === shape) return;
+    shape = fresh;
+    const here = now.people.filter(x => !x.where || x.where === now.server).sort((a, b) => (b.team > 0) - (a.team > 0)), away = now.people.length - here.length;
+    list.replaceChildren(...[h("h2", {}, "Players"), h("p", { class: "soft" }, "A side is kept in later matches on this server. Levels, unlocks and numbers are under Global, in Profiles."),
+      ...here.map(one), !here.length && h("p", {}, "Nobody is here right now."),
+      away > 0 && h("p", { class: "soft" }, `${players(away)} on other servers.`)].filter(Boolean));
+  } };
+}
+
+/** Everybody who has ever been here, whichever server they play on. */
+function partProfiles() {
+  const list = h("div", { class: "block" });
   const opened = new Set(), levels = {}, known = {};
   let profiles = [], shape = "";
   const show = found => { if (found.profiles) { profiles = found.profiles; draw(); } return found.said; };
@@ -654,17 +831,8 @@ function partPeople() {
     tell();
     const box = h("details", { class: here ? "person on" : "person", open: opened.has(who.id), ontoggle: () => { if (box.open) { opened.add(who.id); look(); } else opened.delete(who.id); } },
       h("summary", { "data-more": "Open", "data-less": "Close" }, h("h3", {}, who.name), h("span", { class: "soft" }, who.broken ? "save is damaged" : who.rank ? `level ${rankName(who.rank)}` : "no save"),
-        h("span", { class: "soft" }, here?.team ? `playing, ${teamMid(here.team)}` : here ? "in the game's menu" : who.seen ? `last seen ${when(who.seen)}` : "not playing")),
+        h("span", { class: "soft" }, here?.where ? now.servers.length > 1 ? `playing on ${here.where}` : "playing" : here ? "in the game's menu" : who.seen ? `last seen ${when(who.seen)}` : "not playing")),
       h("div", { class: "inside two-up" }, numbers,
-        here && h("section", {}, h("h4", {}, "Side"),
-          h("p", {}, here.side ? `Always on: ${teamMid(here.side)}.` : "Goes wherever there is room."),
-          h("div", { class: "row" }, button("Change side", () => move(who.id), "go"))),
-        here && h("section", {}, h("h4", {}, "Match"), h("div", { class: "row" },
-          here.team > 0 && button("Kick from match", async b => { if (await ask(`Kick ${who.name}?`, "They can come straight back.", [["yes", "Kick", "go"]])) act(b, async () => { await run("backend", `kick ${who.id}`); return `${who.name} was kicked from the match.`; }); }),
-          button("Ban", async b => {
-            const how = await ask(`Ban ${who.name}?`, "You can lift the ban further down, in the ban list.", [...here.team ? [["ban", "On this server", "bad"]] : [], ["gban", "On every server", "bad"]]);
-            if (how) act(b, async () => { const said = await run("backend", `${how} ${who.id}`); loadBans(); if (!said.startsWith("banned")) throw new Error(said); return `${who.name} is banned.`; });
-          }, "bad"))),
         h("section", {}, h("h4", {}, "Progress"),
           h("div", { class: "row" }, h("label", {}, "Level", level),
             button("Unlock everything and set level", b => { const rank = level.value; change(b, who, "unlock", { rank }).then(() => delete levels[who.id]); }, "go"),
@@ -674,6 +842,10 @@ function partPeople() {
             button("Check and repair", b => change(b, who, "repair")),
             button("Clear loadouts", b => sure(b, "clear_kits", `Clear the loadouts of ${who.name}?`, "The saved gear of each class goes away. The level and unlocks stay. This helps when a profile will not load.", "Clear", "go")),
             button("Reset profile", b => sure(b, "reset", `Reset the profile of ${who.name}?`, "The player starts from level 1. The current profile goes into the backups, so it can be restored.", "Reset", "bad"), "bad"),
+            button("Ban from every server", async b => {
+              if (await ask(`Ban ${who.name} from every server?`, "You can lift the ban again under Bans.", [["yes", "Ban", "bad"]]))
+                act(b, async () => { const said = await run("backend", `gban ${who.id}`); if (!said.startsWith("banned")) throw new Error(said); return `${who.name} is banned.`; });
+            }, "bad"),
             button("Delete profile", b => sure(b, "remove", `Delete ${who.name}?`, "The save, the backups and the player's entry here all go away, and the next visit starts as somebody new. A last copy stays in the folder deleted_profiles.", "Delete", "bad"), "bad"))),
         h("section", { class: "wide" }, h("h4", {}, "Backups"),
           h("div", { class: "row" }, button("Back up now", b => change(b, who, "backup")), button("Upload a file", () => file.click()), file),
@@ -704,40 +876,38 @@ function partPeople() {
       allNumbers(found.stats)].filter(Boolean);
   }
   function draw() {
-    list.replaceChildren(h("h2", {}, "Players"), ...profiles.length
+    list.replaceChildren(h("h2", {}, "Profiles"), ...profiles.length
       ? [...profiles].sort((a, b) => b.online - a.online || b.seen - a.seen).map(person)
       : [h("p", { class: "soft" }, "Nobody has been here yet. A player shows up after reaching the game's menu for the first time.")]);
   }
   const fetchAll = () => call("profiles").then(show).catch(error => toast(error.message, true));
-  const loadBans = () => call("bans").then(({ bans: all }) => bansBox.replaceChildren(h("h2", {}, "Bans"), all.length
-    ? h("ul", { class: "copies" }, all.map(ban => h("li", {}, `${ban.name || ban.id}, ${ban.server ? `server ${ban.server}` : "every server"}, ${when(ban.at)}${ban.reason ? `: ${ban.reason}` : ""}`,
-      h("button", { type: "button", onclick: e => act(e.currentTarget, async () => { const said = await run("backend", `unban ${ban.id}${ban.server ? " " + ban.server : ""}`); loadBans(); if (!said.startsWith("lifted")) throw new Error(said); return "Ban lifted."; }) }, "Lift ban"))))
-    : h("p", { class: "soft" }, "Nobody is banned."))).catch(() => {});
-
   const text = h("input", { maxLength: 200, required: true, ariaLabel: "Message to everyone", placeholder: "e.g. Map change in a minute" });
-  const names = h("div", { class: "block" });
-  const choose = (key, title, hint) => h("div", {}, pick("set-" + key, title, [[0, "Not sure"], [1, "Team 1"], [2, "Team 2"]], now.settings[key],
-    value => act(null, async () => { await call("settings", { [key]: value }); return "Saved."; })), h("p", { class: "soft" }, hint));
-  names.append(h("h2", {}, "Which team is which"), h("p", { class: "soft" }, "Check once in a match and set it here. From then on the panel says “Attack” and “Defence”, or “USA” and “Russia”, instead of numbers."),
-    choose("attack", "In Breakthrough and Rush, attacking", ""), choose("us", "In Conquest, the USA is", ""));
-  fetchAll(); loadBans();
+  fetchAll();
   return {
     live() {
-      const fresh = JSON.stringify([now.people, now.settings, now.mode]);
+      const fresh = JSON.stringify(now.people.map(x => [x.id, x.where]));
       if (fresh === shape) return;
-      const joined = shape && JSON.parse(shape)[0].map(x => x.id).join() !== now.people.map(x => x.id).join();
+      const joined = shape && JSON.parse(shape).map(x => x[0]).join() !== now.people.map(x => x.id).join();
       shape = fresh;
       if (joined) fetchAll();
       else if (!list.contains(document.activeElement) || document.activeElement.tagName !== "INPUT") draw();
     },
     root: h("div", { class: "part" }, list,
-      h("div", { class: "part two-up" },
-        block("Message", h("form", { class: "row", onsubmit: e => {
-          e.preventDefault();
-          act(e.submitter, async () => { const said = await run("backend", `say ${text.value}`); const n = +(said.match(/said to (\d+)/)?.[1] ?? 0); if (!n) throw new Error("Nobody is connected, so nobody would see it."); text.value = ""; return `Sent to ${players(n)}.`; });
-        } }, h("div", { class: "grow" }, text), h("button", { class: "go" }, "Send"))),
-        names, h("div", { class: "block wide" }, bansBox))),
+      block("Message", h("p", { class: "soft" }, "To everybody who is signed in, on every server."), h("form", { class: "row", onsubmit: e => {
+        e.preventDefault();
+        act(e.submitter, async () => { const said = await run("backend", `say ${text.value}`); const n = +(said.match(/said to (\d+)/)?.[1] ?? 0); if (!n) throw new Error("Nobody is connected, so nobody would see it."); text.value = ""; return `Sent to ${players(n)}.`; });
+      } }, h("div", { class: "grow" }, text), h("button", { class: "go" }, "Send")))),
   };
+}
+
+function partBans() {
+  const box = h("div", { class: "block" }, h("h2", {}, "Bans"));
+  const load = () => call("bans").then(({ bans: all }) => box.replaceChildren(h("h2", {}, "Bans"), all.length
+    ? h("ul", { class: "copies" }, all.map(ban => h("li", {}, `${ban.name || ban.id}, ${ban.server ? `server ${ban.server}` : "every server"}, ${when(ban.at)}${ban.reason ? `: ${ban.reason}` : ""}`,
+      h("button", { type: "button", onclick: e => act(e.currentTarget, async () => { const said = await run("backend", `unban ${ban.id}${ban.server ? " " + ban.server : ""}`); load(); if (!said.startsWith("lifted")) throw new Error(said); return "Ban lifted."; }) }, "Lift ban"))))
+    : h("p", { class: "soft" }, "Nobody is banned. Ban somebody from one server in its Players, or from every server in Profiles."))).catch(error => toast(error.message, true));
+  load();
+  return { root: h("div", { class: "part" }, box) };
 }
 
 /* matches */
@@ -780,10 +950,10 @@ function partHistory() {
   const wipe = h("button", { type: "button", class: "bad", onclick: async e => {
     const button = e.currentTarget;
     if (await ask("Clear the match history?", "Every finished match goes away. Players keep their levels and numbers.", [["yes", "Clear history", "bad"]]))
-      act(button, async () => { matches = (await call("match", { all: true })).matches; draw(); return "The history is empty now."; });
+      act(button, async () => { take(await call("match", { all: true })); return "The history is empty now."; });
   } }, "Clear history");
   const opened = new Set(), full = {};
-  let matches = [], shown = 20, shape = "";
+  let matches = [], running = [], shown = 20, shape = "", looks = 0;
 
   function one(x) {
     const body = h("div", { class: "inside" }), map = mapOf(x.level), best = x.players[0];
@@ -792,7 +962,7 @@ function partHistory() {
     const look = () => { fill(); if (!full[x.id] || !x.over) call(`match?id=${x.id}`).then(found => { full[x.id] = found; fill(); }).catch(() => {}); };
     const box = h("details", { class: x.over ? "game" : "game on", vars: colors(map), open: opened.has(x.id), ontoggle: () => { if (box.open) { opened.add(x.id); look(); } else opened.delete(x.id); } },
       h("summary", { "data-more": "Open", "data-less": "Close" }, h("i"),
-        h("div", {}, h("h3", {}, mapName(x.level)), h("span", { class: "soft" }, modeOf(x.mode)?.name || x.mode)),
+        h("div", {}, h("h3", {}, mapName(x.level)), h("span", { class: "soft" }, [modeOf(x.mode)?.name || x.mode, now.servers.length > 1 && x.server].filter(Boolean).join(", "))),
         h("div", {}, h("b", {}, x.over ? length(x.seconds) : clock(x.seconds)), h("span", { class: "soft" }, when(x.at))),
         h("div", { class: "who" }, h("b", {}, x.players.map(p => p.name).join(", ")), h("span", { class: "soft" }, [won, ticketsLeft(x), best?.xp > 0 && `${num(x.players.reduce((sum, p) => sum + p.xp, 0))} XP`].filter(Boolean).join(", "))),
         x.players.length === 1 || !x.over ? outcome(x.over ? best?.won : null, x.over) : null), body);
@@ -810,10 +980,10 @@ function partHistory() {
         h("tbody", {}, x.players.map(p => h("tr", {}, h("th", { scope: "row" }, p.name, " ", outcome(p.won)), columns.map(([, value]) => h("td", {}, value(p) ?? "–"))))))),
       ...x.players.map(p => { const arms = arsenal(p.stats || {}); return arms && h("div", {}, x.players.length > 1 && h("h5", {}, p.name), arms); }).filter(Boolean),
       ...x.players.map(p => { const all = allNumbers(p.stats || {}); if (all) all.firstChild.textContent = `${p.name}: ${all.firstChild.textContent}`; return all; }).filter(Boolean),
-      x.over && h("div", { class: "row" }, h("button", { type: "button", onclick: e => act(e.currentTarget, async () => { matches = (await call("match", { id: String(x.id) })).matches; draw(); return "Taken out of the history."; }) }, "Remove from history"))].filter(Boolean);
+      x.over && h("div", { class: "row" }, h("button", { type: "button", onclick: e => act(e.currentTarget, async () => { take(await call("match", { id: String(x.id) })); return "Taken out of the history."; }) }, "Remove from history"))].filter(Boolean);
   }
   function draw() {
-    const all = now.match && now.match.players.length ? [now.match, ...matches] : matches, by = {};
+    const all = [...running.map(x => x.id === now.match?.id ? { ...now.match, server: x.server } : x).filter(x => x.players.length), ...matches], by = {};
     for (const x of matches) by[x.level] = (by[x.level] || 0) + 1;
     const favourite = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
     sums.replaceChildren(...matches.length ? [tiles([["Matches", num(matches.length)], ["Time played", length(matches.reduce((sum, x) => sum + x.seconds, 0))],
@@ -822,39 +992,23 @@ function partHistory() {
     more.hidden = all.length <= shown;
     wipe.hidden = !matches.length;
   }
-  const fetchAll = () => call("matches").then(found => { matches = found.matches; draw(); }).catch(error => toast(error.message, true));
+  const take = found => { ({ matches, running } = found); draw(); };
+  const fetchAll = () => call("matches").then(take).catch(error => toast(error.message, true));
   fetchAll();
   return {
     live() {
-      const fresh = JSON.stringify([now.match?.id, now.match?.over, now.settings]);
-      if (fresh !== shape) { shape = fresh; fetchAll(); }
+      // the other servers are looked at now and then
+      const fresh = JSON.stringify([now.match?.id, now.match?.over, now.settings, now.servers.map(x => [x.name, x.phase])]);
+      if (fresh !== shape || running.length > 1 && ++looks % 4 === 0) { shape = fresh; fetchAll(); }
       else if (now.match && !list.contains(document.activeElement)) draw();
     },
     root: h("div", { class: "part" }, block("Matches", sums, list, h("div", { class: "row" }, more, wipe))),
   };
 }
 
-/* rules */
+/* rules files */
 
-function partRules() {
-  const grid = h("div", { class: "presets" });
-  let shape = "";
-  const toggle = (name, on) => {
-    const preset = catalog.presets.find(x => x.name === name);
-    const names = now.presets.filter(x => x !== name && !(on && preset.group && catalog.presets.find(y => y.name === x)?.group === preset.group));
-    if (on) names.push(name);
-    now.presets = names;
-    draw();
-    act(null, async () => { await call("presets", { names }); return on ? `${preset.title}: on.` : `${preset.title}: off.`; });
-  };
-  function draw() {
-    grid.replaceChildren(...catalog.presets.map(x => {
-      const missing = x.needs === "versus" && !now.versus;
-      return h("label", { class: "preset" }, h("input", { type: "checkbox", checked: now.presets.includes(x.name), onchange: e => toggle(x.name, e.target.checked) }),
-        h("b", {}, x.title), h("span", {}, missing && now.presets.includes(x.name) ? "Does nothing until you turn on players against bots, under Bots." : x.what));
-    }));
-  }
-
+function partFiles() {
   const files = h("select", { ariaLabel: "Rules file", onchange: () => openFile(files.value) });
   const area = h("textarea", { spellcheck: false, ariaLabel: "Text of the rules file", oninput: () => { dirty = true; } });
   const back = h("button", { type: "button", onclick: async e => {
@@ -877,10 +1031,8 @@ function partRules() {
   }
   call("arenas").then(x => fill(x.arenas)).catch(error => toast(error.message, true));
   return {
-    live() { const fresh = JSON.stringify([now.presets, now.versus]); if (fresh !== shape) { shape = fresh; draw(); } },
     root: h("div", { class: "part" },
-      block("Rule sets", h("p", { class: "soft" }, "They count from the next match until you turn them off or restart the backend. Not every rule has to work in every mode."), grid),
-      block("Rules files", h("p", { class: "soft" }, "For those who like to tinker. The panel checks a file before saving it, and you can always get the original back."),
+      block("Rules files", h("p", { class: "soft" }, "The rules of each mode, for those who like to tinker. They are the same on every server. The panel checks a file before saving it, and you can always get the original back."),
         files, area,
         h("div", { class: "row" }, h("div", { class: "grow" }, extra, h("datalist", { id: "rule-names" }, catalog.rules.map(x => h("option", { value: x.name }, x.kind)))),
           h("button", { type: "button", onclick: () => {
@@ -948,27 +1100,27 @@ async function refresh() {
   clearTimeout(timer);
   if (asking) { timer = setTimeout(refresh, 400); return; }
   asking = true;
+  const wanted = chosen;
   try {
-    const fresh = await call("state?server=" + encodeURIComponent(server()));
+    const fresh = await call("state?server=" + encodeURIComponent(wanted));
     if (!catalog) { catalog = await call("catalog"); addMaps(catalog.maps); }
+    // another one was picked in the meantime
+    if (wanted !== chosen) return;
+    // the one that was picked has gone, and the backend showed another
+    if (now?.server && fresh.server && fresh.server !== chosen) toast(`${chosen} has gone. This is ${fresh.server} now.`, true);
     now = fresh;
+    chosen = fresh.server;
+    $("match").inert = $("work").inert = false;
     if (lost) { lost = false; drawn = ""; }
     match();
-    if (!part) start(); else live?.();
+    if (!part) open(keep.get("panel-part")); else if (about() !== madeFor) make(); else live?.();
+    notices();
   } catch (error) {
     if (!lost) { lost = true; $("place").textContent = "No connection"; $("phase").textContent = error.message; $("front").hidden = true; $("speed").hidden = true; $("match-acts").replaceChildren(); }
   } finally {
     asking = false;
-    if (!document.hidden) timer = setTimeout(refresh, 2500);
+    if (!document.hidden) timer = setTimeout(refresh, wanted === chosen || !now ? 2500 : 0);
   }
-}
-function start() {
-  $("nav").replaceChildren(...Object.entries(PARTS).map(([name, { title, icon: mark }]) => {
-    const button = h("button", { type: "button", onclick: () => open(name) }, icon(mark), h("span", {}, title));
-    button.dataset.part = name;
-    return button;
-  }));
-  open(keep.get("panel-part") || "maps");
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 refresh();

@@ -141,14 +141,6 @@ def settings(names, level: str = "", versus=None) -> dict:
     return found
 
 
-def asked_for(world) -> dict:
-    """What an admin wants of the next match, to compare with what
-    the running one was started with."""
-    versus = getattr(world, "versus", None)
-    return {"versus": dict(versus) if versus else None,
-            "presets": list(getattr(world, "presets", ()))}
-
-
 def listed() -> list:
     return [{"name": name, "title": preset["title"],
              "what": preset["what"],

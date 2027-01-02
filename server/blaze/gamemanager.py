@@ -27,6 +27,7 @@ from ..content.maps import map_factions, team_settings
 from ..model.game import Game, GameHost, GamePlayer, GameState, GameType
 from ..model.game import NetworkAddress, NetworkTopology, PlayerState
 from ..model.game import PlayerRemovedReason
+from ..model.picks import put_aside, rules_for
 
 GAME_MANAGER = Component.GAME_MANAGER
 
@@ -779,7 +780,7 @@ def join_game(session, request):
     else:
         # the slot it was given when it took the seat, so the host
         # finds the link it already built for this player
-        assign_seat(game, player, session.world)
+        assign_seat(game, player)
         player.connection_slot, player.state = player.link_slot, CONNECTED
 
     reply = session.build("Blaze::GameManager::JoinGameResponse", {
@@ -1432,10 +1433,10 @@ def assign_dedicated(session, host_session, game: Game, mix, map_index: int,
     then seated the same way as in any dedicated match.
     """
     queued, chosen = mix.mix_id, None
-    if session.world.next_match and not _glacier() and \
+    if game.picks.next_match and not _glacier() and \
             not (session.world.selfhost or {}).get("pin_reset"):
-        level, mode = session.world.next_match
-        session.world.next_match = ()
+        level, mode = game.picks.next_match
+        game.picks.next_match = ()
         mix, map_index = playlist_for(session.content, mix, level, mode)
         chosen = dict(mix.entry(map_index))
         if chosen["mode"].lower() != mode.lower():
@@ -1641,6 +1642,8 @@ def write_reset_recipe(world, game: Game) -> bool:
     alternative is dropping the player's Blaze connection for a
     problem that is ours and not theirs.
     """
+    # whatever the last match had is over
+    game.rules = None
     folder = game_folder(world)
     if folder is None:
         print("  RESET RECIPE NOT WRITTEN: no game folder named, "
@@ -1703,10 +1706,10 @@ def own_arena(world, game: Game, teams=None) -> tuple:
     for name in own_arena_names(world, game):
         arena = read_arena(name, teams)
         if arena:
-            return changed_arena(world, arena, name,
-                                 getattr(game, "level", ""))
-    if world is not None:
-        world.rules_in_use = None
+            arena, name, game.rules = changed_arena(
+                arena, name, getattr(game, "level", ""),
+                rules_for(world, game))
+            return arena, name
     return "", ""
 
 
@@ -1748,29 +1751,27 @@ def full_team(world, game, mode: str = "") -> int:
     return 0
 
 
-def changed_arena(world, arena: str, name: str, level: str = "") -> tuple:
-    """That Arena and its name, with what an admin asked for on top:
-    players against bots, and the presets picked in the panel."""
+def changed_arena(arena: str, name: str, level: str, wanted: dict) -> tuple:
+    """That Arena with what an admin wanted on top, which is players
+    against bots and the presets; its name; and the rules it has now."""
     from ..panel import rules
-    versus = getattr(world, "versus", None)
-    presets = getattr(world, "presets", ())
-    world.rules_in_use = rules.asked_for(world)
+    versus, presets = wanted["versus"], wanted["presets"]
     if versus is None and not presets:
-        return arena, name
-    raw = bytes.fromhex(arena)
+        return arena, name, wanted
+    raw, plain = bytes.fromhex(arena), name
     try:
         if versus:
             raw = arenas.versus(raw, **versus, mode=name)
             name += (f", players on team {versus['side']} against "
                      f"{versus['bots'] or 'a full team of'} bots")
-        wanted = rules.settings(presets, level, versus)
-        if wanted:
-            raw = arenas.adjust(raw, wanted)
+        changes = rules.settings(presets, level, versus)
+        if changes:
+            raw = arenas.adjust(raw, changes)
             name += f", with {' '.join(presets)}"
     except arenas.ArenaError as error:
         print(f"  ARENA LEFT AS IT WAS: {error}", flush=True)
-        return arena, name
-    return raw.hex(), name
+        return arena, plain, {"versus": None, "presets": []}
+    return raw.hex(), name, wanted
 
 
 def client_arena(teams=None) -> str:
@@ -1783,13 +1784,13 @@ def client_arena(teams=None) -> str:
     return read_arena("breakthrough", teams)
 
 
-def assign_seat(game: Game, player: GamePlayer, world=None) -> None:
+def assign_seat(game: Game, player: GamePlayer) -> None:
     """Give a player its own connection slot and a team.
 
     The host keys its connection entry and tunnel key by the slot,
     so two players sharing one overwrite each other's link. The team
-    is chosen once, because the game says Blaze assigns them. An admin
-    who asked for players against bots gets them all on one side.
+    is chosen once, because the game says Blaze assigns them. A match
+    of players against bots has them all on one side.
     """
     if not player.link_slot:
         player.link_slot = game.free_connection_slot()
@@ -1798,8 +1799,8 @@ def assign_seat(game: Game, player: GamePlayer, world=None) -> None:
         for other in game.players:
             if other is not player and 0 <= other.team < len(counts):
                 counts[other.team] += 1
-        versus = getattr(world, "versus", None)
-        asked = getattr(world, "sides", {}).get(player.blaze_id)
+        versus = (game.rules or {}).get("versus")
+        asked = game.picks.sides.get(player.blaze_id)
         player.team = (asked - 1 if asked else
                        versus["side"] - 1 if versus
                        else counts.index(min(counts)))
@@ -1850,7 +1851,7 @@ def seat_player(player_session, host_session, game: Game, party_id: int,
     player.seated_at = time.time()
     player.late_join = late
     game.add_player(player)
-    assign_seat(game, player, player_session.world)
+    assign_seat(game, player)
     player_session.world.matches.seated(game)
     print(f"  seating {player.name!r} on {game.game_id} in slot "
           f"{player.link_slot} team {player.team} through matchmaking "
@@ -2286,6 +2287,7 @@ def release_seats(world, game: Game, why: str) -> None:
         notify_matchmaking_finished(player_session, match_session,
                                     GAME_SETUP_FAILED, game.game_id)
         player_session.matchmaking = None
+    put_aside(world, game)
     world.dedicated_servers.pop(game.game_id, None)
 
 
